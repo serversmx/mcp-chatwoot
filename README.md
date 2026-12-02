@@ -8,7 +8,7 @@
 [![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/serversmx/mcp-chatwoot/pkgs/container/mcp-chatwoot)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2)](https://modelcontextprotocol.io)
 [![Tools](https://img.shields.io/badge/tools-154-orange)](#buckets-overview)
-[![Tests](https://img.shields.io/badge/tests-240%20passing-success)](#development)
+[![Tests](https://img.shields.io/badge/tests-313%20passing-success)](#development)
 
 MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) — manage conversations, contacts, messages, agents, teams, and more through AI tools.
 
@@ -17,11 +17,12 @@ MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) �
 - **154 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
 - **Modular buckets**: Each API group is opt-in with environment flags
 - **Multi-account**: All tools accept an optional `account_id` to target any account
-- **Dual transport**: STDIO (Claude Desktop, Claude Code) and HTTP/SSE (remote access)
+- **Dual transport**: STDIO (Claude Desktop, Claude Code) and Streamable HTTP at `/mcp` (remote access)
+- **Credential filtering**: tokens, secrets and channel credentials returned by Chatwoot are stripped before they reach the model
 - **Docker ready**: Multi-stage build with health checks
 - **Session management**: Multi-session HTTP with automatic cleanup
 - **Safe mode**: Block destructive operations at both Application and Platform API levels
-- **Tested**: Vitest + nock with 240 tests
+- **Tested**: Vitest + nock with 313 tests, run in CI on Node 20 and 22
 
 ### Buckets Overview
 
@@ -98,7 +99,17 @@ Knowledge base management for portals, articles, and categories.
 | **Articles** | `helpcenter_list_articles`, `helpcenter_create_article`, `helpcenter_get_article`, `helpcenter_update_article`, `helpcenter_delete_article`, `helpcenter_bulk_update_articles_status`, `helpcenter_bulk_update_articles_category`, `helpcenter_bulk_delete_articles` |
 | **Categories** | `helpcenter_list_categories`, `helpcenter_create_category`, `helpcenter_get_category`, `helpcenter_update_category`, `helpcenter_delete_category` |
 
+## How it looks
+
+Real output from the server, using demo data.
+
+| Connect | Multi-account | Safety |
+|---|---|---|
+| ![Registering the server in Claude Code](docs/images/setup.png) | ![Listing accounts and querying one of them](docs/images/multi-account.png) | ![Credentials stripped and destructive tools blocked](docs/images/safety.png) |
+
 ## Quick Start
+
+> **Distribution:** Docker image on GHCR (`ghcr.io/serversmx/mcp-chatwoot`) or from source. This project is **not published on npm**; the `mcp-chatwoot` package on npm is unrelated to it.
 
 ### Option A: Docker (recommended for production)
 
@@ -110,6 +121,8 @@ docker run -d \
   -e AUTH_TOKEN=your_secret \
   -p 3000:3000 \
   ghcr.io/serversmx/mcp-chatwoot:latest
+
+curl http://localhost:3000/health
 ```
 
 ### Option B: Local install
@@ -119,7 +132,7 @@ docker run -d \
 ```bash
 git clone https://github.com/serversmx/mcp-chatwoot.git
 cd mcp-chatwoot
-npm install
+npm ci
 npm run build
 ```
 
@@ -137,7 +150,7 @@ cp .env.example .env
 
 #### 3. Run
 
-**STDIO mode** (for Claude Desktop / Claude Code):
+**STDIO mode**: normally your MCP client starts the server for you (see [Connecting a client](#connecting-a-client)). To run it by hand:
 ```bash
 npm start
 ```
@@ -147,26 +160,54 @@ npm start
 MCP_MODE=http AUTH_TOKEN=your_secret npm start
 ```
 
-## Claude Desktop Configuration
+## Connecting a client
 
-Add to `~/.claude/mcp.json`:
+### Claude Code (local, STDIO)
+
+```bash
+claude mcp add chatwoot --scope user \
+  -e CHATWOOT_BASE_URL=https://your-chatwoot.com \
+  -e CHATWOOT_API_TOKEN=your_api_token \
+  -e MCP_SAFE_MODE=true \
+  -- node /absolute/path/to/mcp-chatwoot/dist/index.js
+
+claude mcp list   # chatwoot: ... ✔ Connected
+```
+
+The tools are loaded when a new Claude Code session starts.
+
+### Claude Desktop (local, STDIO)
+
+Edit `claude_desktop_config.json`. On macOS it is in `~/Library/Application Support/Claude/`, and on Windows in `%APPDATA%\Claude\`. Then restart Claude Desktop:
 
 ```json
 {
   "mcpServers": {
     "chatwoot": {
       "command": "node",
-      "args": ["/path/to/mcp-chatwoot/dist/index.js"],
+      "args": ["/absolute/path/to/mcp-chatwoot/dist/index.js"],
       "env": {
         "CHATWOOT_BASE_URL": "https://your-chatwoot.com",
-        "CHATWOOT_API_TOKEN": "your_api_token"
+        "CHATWOOT_API_TOKEN": "your_api_token",
+        "MCP_SAFE_MODE": "true"
       }
     }
   }
 }
 ```
 
-> **Note**: `CHATWOOT_ACCOUNT_ID` is optional. When omitted, each tool call requires `account_id` as a parameter, enabling multi-account usage from a single instance.
+### Remote server (Streamable HTTP)
+
+Run the server with `MCP_MODE=http`, using Docker or `npm start`, and connect your client to `https://your-host/mcp` with a Bearer token:
+
+```bash
+claude mcp add --transport http chatwoot https://your-host/mcp \
+  --header "Authorization: Bearer your_secret"
+```
+
+> ⚠️ Always set `AUTH_TOKEN` in HTTP mode. Without it, the `/mcp` endpoint accepts requests without authentication. `GET /health` is always public.
+
+> **Note**: `CHATWOOT_ACCOUNT_ID` is optional. When omitted, each tool call requires `account_id` as a parameter, enabling multi-account usage from a single instance (see [Multi-Account Support](#multi-account-support)).
 
 ### Enabling Optional Buckets
 
@@ -183,8 +224,7 @@ Add to `~/.claude/mcp.json`:
         "MCP_ENABLE_ENTERPRISE": "true",
         "MCP_ENABLE_HELP_CENTER": "true",
         "MCP_ENABLE_PLATFORM_API": "true",
-        "CHATWOOT_PLATFORM_API_TOKEN": "your_platform_token",
-        "MCP_PLATFORM_SAFE_MODE": "false"
+        "CHATWOOT_PLATFORM_API_TOKEN": "your_platform_token"
       }
     }
   }
@@ -212,9 +252,13 @@ Add to `~/.claude/mcp.json`:
 
 ## Safety
 
+### Credential filtering
+
+Every JSON tool response, in all buckets, passes through a sanitizer before it reaches the model. These keys are removed at any depth: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token` and `pubsub_token` (see `src/utils/sanitize.ts`). This means, for example, that `get_profile` never returns your API token, and `list_inboxes` and `list_webhooks` never return channel or webhook secrets. Get credentials from the Chatwoot dashboard instead.
+
 ### Application API Safe Mode
 
-When `MCP_SAFE_MODE=true`, blocks 18 destructive core tools plus 8 Enterprise/Help Center destructive tools. See [docs/SCOPE.md](docs/SCOPE.md) for the full list.
+When `MCP_SAFE_MODE=true`, blocks 18 destructive core tools plus 8 Enterprise/Help Center destructive tools (26 in total). Recommended for production. See [docs/SCOPE.md](docs/SCOPE.md) for the full list.
 
 ### Platform API Safe Mode
 
@@ -241,7 +285,9 @@ src/
 │   └── helpcenter/       # Help Center bucket
 └── utils/
     ├── config.ts         # Environment configuration
-    └── logger.ts         # Structured logging
+    ├── logger.ts         # Structured logging (stderr)
+    ├── sanitize.ts       # Strips credentials from tool responses
+    └── version.ts        # Server version, read from package.json
 ```
 
 ## Development
@@ -265,7 +311,9 @@ npm run build
 
 ## Multi-Account Support
 
-All Application API tools accept an `account_id` parameter. When `CHATWOOT_ACCOUNT_ID` is set, it serves as the default and `account_id` becomes optional. When not set, `account_id` is required on every tool call — this enables a single MCP instance to serve multiple Chatwoot accounts.
+All Application API tools accept an `account_id` parameter. When `CHATWOOT_ACCOUNT_ID` is set, it serves as the default and `account_id` becomes optional. When it is not set, `account_id` is required on every tool call, which lets a single MCP instance serve every account your token can access.
+
+To discover those accounts, call `get_profile` (it needs no `account_id`): its `accounts` field lists each account's `id`, `name` and `role`. Then pass the chosen `account_id` on each call. A call without `account_id` in this mode returns an error that points to `get_profile`.
 
 ## Documentation
 
@@ -277,7 +325,7 @@ All Application API tools accept an `account_id` parameter. When `CHATWOOT_ACCOU
 
 ## Docker
 
-Pre-built multi-arch images (amd64 + arm64) are published to GitHub Container Registry on every release:
+Pre-built multi-arch images (amd64 + arm64) are published to GitHub Container Registry. Tags: `X.Y.Z` (each release, e.g. `0.7.0`), `latest` (latest release) and `main` (latest commit on `main`). Pin a version in production.
 
 ```bash
 docker pull ghcr.io/serversmx/mcp-chatwoot:latest
@@ -290,7 +338,7 @@ docker run -d \
   ghcr.io/serversmx/mcp-chatwoot:latest
 ```
 
-Or use `docker-compose.yml` from the repo as a starting point.
+Or build from source with the repo's `docker-compose.yml`: `cp .env.example .env`, edit it, then run `docker compose up -d`. It listens on port `3001`.
 
 ## Contributing
 

@@ -1,5 +1,6 @@
 {
   "name": "mcp-chatwoot",
+  "private": true,
   "version": "0.7.0",
   "description": "MCP Server for Chatwoot - Manage conversations, contacts, messages, and more via Model Context Protocol",
   "author": "Renato Ascencio",

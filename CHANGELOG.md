@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Documentation
+- README: "How it looks" screenshots (setup, multi-account, safety) generated from the real server against demo data; client setup for Claude Code, Claude Desktop and remote HTTP; distribution note (GHCR or source, not npm); credential filtering and updated safe-mode counts.
+- `package.json` is marked `"private": true` to prevent accidental publishing to npm, where the `mcp-chatwoot` name belongs to an unrelated package.
+
 ## [0.7.0] — 2026-12-02
 
 ### Added
