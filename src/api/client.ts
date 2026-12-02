@@ -1056,6 +1056,37 @@ export class ChatwootClient {
     const res = await http.delete(`/portals/${portalId}/categories/${categoryId}`);
     return res.data;
   }
+
+  async bulkUpdateArticlesStatus(portalId: string, data: {
+    ids: number[];
+    status: 'draft' | 'published' | 'archived';
+  }, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.patch(`/portals/${portalId}/articles/bulk_actions/update_status`, data);
+  }
+
+  async bulkUpdateArticlesCategory(portalId: string, data: {
+    ids: number[];
+    category_id: number;
+  }, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.patch(`/portals/${portalId}/articles/bulk_actions/update_category`, data);
+  }
+
+  async bulkDeleteArticles(portalId: string, data: {
+    ids: number[];
+  }, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.delete(`/portals/${portalId}/articles/bulk_actions/delete_articles`, { data });
+  }
+
+  async removePortalLocale(portalId: string, data: {
+    locale: string;
+  }, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.delete(`/portals/${portalId}/remove_locale`, { data });
+    return res.data;
+  }
 }
 
 export class ChatwootApiError extends Error {

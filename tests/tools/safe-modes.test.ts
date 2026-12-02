@@ -7,7 +7,7 @@ import { handlePlatformToolCall } from '../../src/tools/platform/handlers.js';
 import { handleEnterpriseToolCall } from '../../src/tools/enterprise/handlers.js';
 import { handleHelpCenterToolCall } from '../../src/tools/helpcenter/handlers.js';
 
-const BASE_URL = 'https://test.chatwoot.com';
+const BASE_URL = 'https://chatwoot.example.com';
 const ACCOUNT_ID = 1;
 const API_TOKEN = 'test-token';
 const PLATFORM_TOKEN = 'platform-test-token';
@@ -227,7 +227,7 @@ describe('Safe Mode Guardrails', () => {
 
   // ─── Help Center: MCP_SAFE_MODE ────────────────────
 
-  describe('Help Center MCP_SAFE_MODE (3 tools)', () => {
+  describe('Help Center MCP_SAFE_MODE (5 tools)', () => {
     let client: ChatwootClient;
 
     beforeEach(() => {
@@ -242,10 +242,12 @@ describe('Safe Mode Guardrails', () => {
       { name: 'helpcenter_delete_portal', args: { portal_id: 'help' } },
       { name: 'helpcenter_delete_article', args: { portal_id: 'help', article_id: 1 } },
       { name: 'helpcenter_delete_category', args: { portal_id: 'help', category_id: 1 } },
+      { name: 'helpcenter_bulk_delete_articles', args: { portal_id: 'help', ids: [1, 2] } },
+      { name: 'helpcenter_remove_portal_locale', args: { portal_id: 'help', locale: 'es' } },
     ];
 
-    it('exactly 3 help center destructive tools', () => {
-      expect(HELPCENTER_DESTRUCTIVE).toHaveLength(3);
+    it('exactly 5 help center destructive tools', () => {
+      expect(HELPCENTER_DESTRUCTIVE).toHaveLength(5);
     });
 
     for (const { name, args } of HELPCENTER_DESTRUCTIVE) {
@@ -259,7 +261,7 @@ describe('Safe Mode Guardrails', () => {
       });
     }
 
-    it('allows all 12 read/write non-destructive tools in safe mode', async () => {
+    it('allows all 14 read/write non-destructive tools in safe mode', async () => {
       const scope = nock(`${BASE_URL}/api/v1/accounts/${ACCOUNT_ID}`, {
         reqheaders: { api_access_token: API_TOKEN },
       });
@@ -275,8 +277,12 @@ describe('Safe Mode Guardrails', () => {
       scope.post('/portals/help/categories').reply(200, { id: 1 });
       scope.get('/portals/help/categories/1').reply(200, { id: 1 });
       scope.patch('/portals/help/categories/1').reply(200, { id: 1 });
+      scope.patch('/portals/help/articles/bulk_actions/update_status', { ids: [1], status: 'published' }).reply(200);
+      scope.patch('/portals/help/articles/bulk_actions/update_category', { ids: [1], category_id: 1 }).reply(200);
 
       const reads = [
+        handleHelpCenterToolCall(client, 'helpcenter_bulk_update_articles_status', { portal_id: 'help', ids: [1], status: 'published' }, true),
+        handleHelpCenterToolCall(client, 'helpcenter_bulk_update_articles_category', { portal_id: 'help', ids: [1], category_id: 1 }, true),
         handleHelpCenterToolCall(client, 'helpcenter_list_portals', {}, true),
         handleHelpCenterToolCall(client, 'helpcenter_create_portal', { name: 'T', slug: 't' }, true),
         handleHelpCenterToolCall(client, 'helpcenter_get_portal', { portal_id: 'help' }, true),
@@ -301,8 +307,8 @@ describe('Safe Mode Guardrails', () => {
   // ─── Cross-bucket: total blocked count ─────────────
 
   describe('total blocked counts match documentation', () => {
-    it('core (14) + enterprise (3) + helpcenter (3) = 20 destructive via MCP_SAFE_MODE', () => {
-      expect(14 + 3 + 3).toBe(20);
+    it('core (14) + enterprise (3) + helpcenter (5) = 22 destructive via MCP_SAFE_MODE', () => {
+      expect(14 + 3 + 5).toBe(22);
     });
 
     it('platform write tools = 11 via MCP_PLATFORM_SAFE_MODE', () => {
