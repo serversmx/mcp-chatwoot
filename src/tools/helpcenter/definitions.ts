@@ -4,7 +4,7 @@ const accountIdProperty = {
   account_id: {
     type: 'number',
     description:
-      'Chatwoot account ID. If omitted, uses default from CHATWOOT_ACCOUNT_ID env var.',
+      'Chatwoot account ID. If omitted, uses CHATWOOT_ACCOUNT_ID; required when that env var is not set (multi-account mode). Call get_profile to list the accounts this token can access.',
   },
 };
 

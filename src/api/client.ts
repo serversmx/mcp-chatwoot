@@ -73,14 +73,14 @@ export class ChatwootClient {
     if (this.http) {
       return this.http;
     }
-    throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set');
+    throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set. Call get_profile to list the accounts this token can access.');
   }
 
   /** Returns an axios instance scoped to API v2 for a specific account */
   private forAccountV2(accountId?: number): AxiosInstance {
     const id = accountId || this.defaultAccountId;
     if (!id) {
-      throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set');
+      throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set. Call get_profile to list the accounts this token can access.');
     }
     return axios.create({
       baseURL: `${this.baseUrl}/api/v2/accounts/${id}`,

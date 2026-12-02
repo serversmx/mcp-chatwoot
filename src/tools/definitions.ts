@@ -4,7 +4,7 @@ const accountIdProperty = {
   account_id: {
     type: 'number',
     description:
-      'Chatwoot account ID to use. If omitted, uses the default account from CHATWOOT_ACCOUNT_ID env var.',
+      'Chatwoot account ID. If omitted, uses CHATWOOT_ACCOUNT_ID; required when that env var is not set (multi-account mode). Call get_profile to list the accounts this token can access.',
   },
 };
 
@@ -1375,7 +1375,7 @@ export const tools: Tool[] = [
   // ─── Profile ──────────────────────────────────────────
   {
     name: 'get_profile',
-    description: 'Get the profile information of the authenticated user/agent.',
+    description: 'Get the profile of the authenticated user, including `accounts` (id, name, role): use it to discover valid account_id values in multi-account mode. Does not require account_id.',
     inputSchema: {
       type: 'object' as const,
       properties: { ...accountIdProperty },
