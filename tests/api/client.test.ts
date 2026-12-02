@@ -710,9 +710,9 @@ describe('ChatwootClient', () => {
   });
 
   describe('removePortalLocale', () => {
-    it('calls DELETE with the expected path and body', async () => {
+    it('calls DELETE with locale as a query param (not a body)', async () => {
       const data = { locale: 'es' };
-      scope.delete('/portals/help/remove_locale', data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+      scope.delete('/portals/help/remove_locale').query(data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
       await expect(client.removePortalLocale('help', data)).resolves.toEqual({ id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
       scope.done();
     });
@@ -720,14 +720,14 @@ describe('ChatwootClient', () => {
     it('honors an explicit account_id without a default account', async () => {
       const multi = new ChatwootClient({ baseUrl: BASE_URL, apiToken: API_TOKEN });
       const data = { locale: 'es' };
-      scope.delete('/portals/help/remove_locale', data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+      scope.delete('/portals/help/remove_locale').query(data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
       await expect(multi.removePortalLocale('help', data, ACCOUNT_ID)).resolves.toEqual({ id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
       scope.done();
     });
 
     it('propagates 422 validation errors', async () => {
       const data = { locale: 'es' };
-      scope.delete('/portals/help/remove_locale', data).reply(422, { message: 'Validation failed' });
+      scope.delete('/portals/help/remove_locale').query(data).reply(422, { message: 'Validation failed' });
       await expect(client.removePortalLocale('help', data)).rejects.toMatchObject({
         name: 'ChatwootApiError', statusCode: 422, message: 'Validation failed',
       });

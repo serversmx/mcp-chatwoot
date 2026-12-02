@@ -284,7 +284,7 @@ export const helpCenterTools: Tool[] = [
   {
     name: 'helpcenter_bulk_update_articles_status',
     description:
-      'Update the status of multiple articles in a Help Center portal.',
+      'Update the status of multiple articles in a Help Center portal. IDs not in the portal are skipped silently; fails only if none match.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -299,13 +299,13 @@ export const helpCenterTools: Tool[] = [
   {
     name: 'helpcenter_bulk_update_articles_category',
     description:
-      'Move multiple articles to a category in a Help Center portal.',
+      'Move multiple articles to a category of the same Help Center portal. IDs not in the portal are skipped silently; fails only if none match or the category is not in the portal.',
     inputSchema: {
       type: 'object' as const,
       properties: {
         ...portalIdProperty,
         ids: { type: 'array', items: { type: 'integer' }, minItems: 1, description: 'Article IDs' },
-        category_id: { type: 'number', description: 'Target category ID in the portal' },
+        category_id: { type: 'integer', description: 'Target category ID in the portal' },
         ...accountIdProperty,
       },
       required: ['portal_id', 'ids', 'category_id'],
@@ -314,7 +314,7 @@ export const helpCenterTools: Tool[] = [
   {
     name: 'helpcenter_bulk_delete_articles',
     description:
-      'Delete multiple articles from a Help Center portal. DESTRUCTIVE.',
+      'Permanently delete multiple articles from a Help Center portal. IDs not in the portal are skipped silently. DESTRUCTIVE.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -328,7 +328,7 @@ export const helpCenterTools: Tool[] = [
   {
     name: 'helpcenter_remove_portal_locale',
     description:
-      'Remove a non-default locale from a Help Center portal. DESTRUCTIVE.',
+      'Remove a non-default locale from a Help Center portal. This ALSO PERMANENTLY DELETES every article and category written in that locale. The default locale cannot be removed. DESTRUCTIVE.',
     inputSchema: {
       type: 'object' as const,
       properties: {

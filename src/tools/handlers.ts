@@ -815,7 +815,7 @@ async function dispatch(
 
     case 'delete_company': {
       await client.deleteCompany(args.company_id as number, acct(args));
-      return textResult('Company deleted successfully.');
+      return textResult('Company deletion requested. Chatwoot processes it asynchronously, so it may still appear briefly.');
     }
 
     case 'delete_company_custom_attributes': {

@@ -7,14 +7,14 @@
 [![Docker](https://img.shields.io/github/actions/workflow/status/RenatoAscencio/mcp-chatwoot/docker-publish.yml?label=docker&logo=docker)](https://github.com/RenatoAscencio/mcp-chatwoot/actions/workflows/docker-publish.yml)
 [![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/RenatoAscencio/mcp-chatwoot/pkgs/container/mcp-chatwoot)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2)](https://modelcontextprotocol.io)
-[![Tools](https://img.shields.io/badge/tools-133-orange)](#buckets-overview)
+[![Tools](https://img.shields.io/badge/tools-154-orange)](#buckets-overview)
 [![Tests](https://img.shields.io/badge/tests-240%20passing-success)](#development)
 
 MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) — manage conversations, contacts, messages, agents, teams, and more through AI tools.
 
 ## Features
 
-- **133 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
+- **154 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
 - **Modular buckets**: Each API group is opt-in with environment flags
 - **Multi-account**: All tools accept an optional `account_id` to target any account
 - **Dual transport**: STDIO (Claude Desktop, Claude Code) and HTTP/SSE (remote access)
@@ -27,24 +27,25 @@ MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) �
 
 | Bucket | Tools | Enable Flag | Auth | Safe Mode |
 |--------|------:|-------------|------|-----------|
-| **Core** | 81 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (14 blocked) |
+| **Core** | 98 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
 | **Public** | 12 | `MCP_ENABLE_PUBLIC_API=true` | `inbox_identifier` | N/A |
 | **Platform** | 17 | `MCP_ENABLE_PLATFORM_API=true` | `CHATWOOT_PLATFORM_API_TOKEN` | `MCP_PLATFORM_SAFE_MODE` (11 blocked) |
 | **Enterprise** | 8 | `MCP_ENABLE_ENTERPRISE=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
-| **Help Center** | 15 | `MCP_ENABLE_HELP_CENTER=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
+| **Help Center** | 19 | `MCP_ENABLE_HELP_CENTER=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (5 blocked) |
 
-### Core Tools (81 — always enabled)
+### Core Tools (98 — always enabled)
 
 | Category | Tools |
 |----------|-------|
 | **Health** | `chatwoot_health` |
 | **Contacts** | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact`, `search_contacts`, `filter_contacts`, `get_contact_conversations`, `merge_contacts`, `get_contactable_inboxes` |
 | **Contact Labels** | `get_contact_labels`, `add_labels_to_contact` |
-| **Conversations** | `list_conversations`, `get_conversation`, `create_conversation`, `update_conversation_status`, `assign_conversation`, `add_labels_to_conversation`, `get_conversation_labels`, `set_conversation_priority`, `get_conversation_counts`, `filter_conversations`, `set_conversation_custom_attributes` |
-| **Messages** | `send_message`, `list_messages`, `delete_message` |
+| **Conversations** | `list_conversations` (supports `sort_by`), `get_conversation`, `create_conversation`, `update_conversation_status`, `assign_conversation`, `add_labels_to_conversation`, `get_conversation_labels`, `set_conversation_priority`, `get_conversation_counts`, `filter_conversations` (supports `sort_by`), `set_conversation_custom_attributes`, `delete_conversation_custom_attributes`, `get_conversation_unread_counts` |
+| **Companies** | `list_companies`, `search_companies`, `get_company`, `create_company`, `update_company`, `delete_company`, `delete_company_custom_attributes`, `list_company_contacts`, `search_company_contacts`, `add_company_contact`, `remove_company_contact`, `list_company_conversations`, `filter_company_conversations`, `list_company_notes` |
+| **Messages** | `send_message` (supports `in_reply_to`), `list_messages`, `delete_message` |
 | **Agents** | `list_agents`, `get_agent` |
 | **Teams** | `list_teams`, `get_team`, `get_team_members`, `create_team`, `update_team`, `delete_team`, `add_team_members`, `update_team_members`, `remove_team_members` |
-| **Inboxes** | `list_inboxes`, `get_inbox`, `get_inbox_agent_bot` |
+| **Inboxes** | `list_inboxes`, `get_inbox`, `get_inbox_agent_bot`, `list_message_templates` |
 | **Inbox Members** | `list_inbox_agents`, `add_inbox_agents`, `update_inbox_agents`, `remove_inbox_agents` |
 | **Labels** | `list_labels`, `create_label`, `update_label`, `delete_label` |
 | **Canned Responses** | `list_canned_responses`, `create_canned_response`, `update_canned_response`, `delete_canned_response` |
@@ -87,14 +88,14 @@ Admin and Enterprise-only endpoints. See [docs/ENTERPRISE.md](docs/ENTERPRISE.md
 | **Reporting Events** | `enterprise_get_account_reporting_events`, `enterprise_get_conversation_reporting_events` |
 | **Account Agent Bots** | `enterprise_list_agent_bots`, `enterprise_get_agent_bot`, `enterprise_create_agent_bot`, `enterprise_update_agent_bot`, `enterprise_delete_agent_bot` |
 
-### Help Center Tools (15 — `MCP_ENABLE_HELP_CENTER=true`)
+### Help Center Tools (19 — `MCP_ENABLE_HELP_CENTER=true`)
 
 Knowledge base management for portals, articles, and categories.
 
 | Category | Tools |
 |----------|-------|
-| **Portals** | `helpcenter_list_portals`, `helpcenter_create_portal`, `helpcenter_get_portal`, `helpcenter_update_portal`, `helpcenter_delete_portal` |
-| **Articles** | `helpcenter_list_articles`, `helpcenter_create_article`, `helpcenter_get_article`, `helpcenter_update_article`, `helpcenter_delete_article` |
+| **Portals** | `helpcenter_list_portals`, `helpcenter_create_portal`, `helpcenter_get_portal`, `helpcenter_update_portal`, `helpcenter_delete_portal`, `helpcenter_remove_portal_locale` |
+| **Articles** | `helpcenter_list_articles`, `helpcenter_create_article`, `helpcenter_get_article`, `helpcenter_update_article`, `helpcenter_delete_article`, `helpcenter_bulk_update_articles_status`, `helpcenter_bulk_update_articles_category`, `helpcenter_bulk_delete_articles` |
 | **Categories** | `helpcenter_list_categories`, `helpcenter_create_category`, `helpcenter_get_category`, `helpcenter_update_category`, `helpcenter_delete_category` |
 
 ## Quick Start
@@ -207,13 +208,13 @@ Add to `~/.claude/mcp.json`:
 | `CHATWOOT_PLATFORM_API_TOKEN` | No | — | Platform App API token (required if Platform enabled) |
 | `MCP_PLATFORM_SAFE_MODE` | No | `true` | Block Platform API writes/deletes |
 | `MCP_ENABLE_ENTERPRISE` | No | `false` | Enable Enterprise/Niche tools (8) |
-| `MCP_ENABLE_HELP_CENTER` | No | `false` | Enable Help Center tools (15) |
+| `MCP_ENABLE_HELP_CENTER` | No | `false` | Enable Help Center tools (19) |
 
 ## Safety
 
 ### Application API Safe Mode
 
-When `MCP_SAFE_MODE=true`, blocks 14 destructive core tools plus 6 Enterprise/Help Center destructive tools. See [docs/SCOPE.md](docs/SCOPE.md) for the full list.
+When `MCP_SAFE_MODE=true`, blocks 18 destructive core tools plus 8 Enterprise/Help Center destructive tools. See [docs/SCOPE.md](docs/SCOPE.md) for the full list.
 
 ### Platform API Safe Mode
 
@@ -227,12 +228,12 @@ src/
 ├── server.ts             # MCP Server (STDIO transport)
 ├── http-server.ts        # HTTP/SSE server with session management
 ├── api/
-│   ├── client.ts         # Application API client (81 + Enterprise + Help Center)
+│   ├── client.ts         # Application API client (98 + Enterprise + Help Center)
 │   ├── public-client.ts  # Public/Client API client
 │   ├── platform-client.ts # Platform API client
 │   └── types.ts          # TypeScript interfaces
 ├── tools/
-│   ├── definitions.ts    # Core tool schemas (81 tools)
+│   ├── definitions.ts    # Core tool schemas (98 tools)
 │   ├── handlers.ts       # Core tool execution handlers
 │   ├── public/           # Public API bucket
 │   ├── platform/         # Platform API bucket

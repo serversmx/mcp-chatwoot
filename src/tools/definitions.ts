@@ -1487,7 +1487,7 @@ export const tools: Tool[] = [
   {
     name: 'update_company',
     description:
-      'Update a company. Custom attributes are merged with existing ones.',
+      'Update a company. custom_attributes are merged with existing ones, but additional_attributes REPLACES the whole object: read the company first and send the full object to avoid losing fields.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -1495,7 +1495,7 @@ export const tools: Tool[] = [
         name: { type: 'string', description: 'Company name' },
         domain: { type: 'string', description: 'Company domain' },
         description: { type: 'string', description: 'Company description' },
-        additional_attributes: { type: 'object', description: 'Additional attributes' },
+        additional_attributes: { type: 'object', description: 'Additional attributes. Replaces the existing object entirely (not merged).' },
         custom_attributes: { type: 'object', description: 'Custom attributes to merge as key-value pairs' },
         ...accountIdProperty,
       },
@@ -1562,7 +1562,7 @@ export const tools: Tool[] = [
   {
     name: 'add_company_contact',
     description:
-      'Add an existing contact to a company.',
+      'Add an existing contact to a company. A contact belongs to at most one company: if it already belongs to another company it is MOVED to this one.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -1595,7 +1595,7 @@ export const tools: Tool[] = [
       type: 'object' as const,
       properties: {
         company_id: { type: 'number', description: 'The company ID' },
-        sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc)', enum: SORT_BY_VALUES },
+        sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.', enum: SORT_BY_VALUES },
         page: { type: 'number', description: 'Page number (default: 1)' },
         ...accountIdProperty,
       },
@@ -1612,7 +1612,7 @@ export const tools: Tool[] = [
         company_id: { type: 'number', description: 'The company ID' },
         filters: { type: 'array', items: { type: 'object' }, description: 'Array of filter objects (attribute_key, filter_operator, values, query_operator)' },
         page: { type: 'number', description: 'Page number (default: 1)' },
-        sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc)', enum: SORT_BY_VALUES },
+        sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.', enum: SORT_BY_VALUES },
         ...accountIdProperty,
       },
       required: ['company_id', 'filters'],

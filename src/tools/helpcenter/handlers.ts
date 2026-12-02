@@ -155,22 +155,22 @@ async function dispatchHelpCenter(
 
     case 'helpcenter_bulk_update_articles_status': {
       const ids = args.ids as number[];
-      const status = args.status as Parameters<typeof client.bulkUpdateArticlesStatus>[1]['status'];
+      const status = args.status as 'draft' | 'published' | 'archived';
       await client.bulkUpdateArticlesStatus(args.portal_id as string, { ids, status }, acct(args));
-      return textResult(`Updated status of ${ids.length} article(s) to ${status}`);
+      return textResult(`Requested status "${status}" for ${ids.length} article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.`);
     }
 
     case 'helpcenter_bulk_update_articles_category': {
       const ids = args.ids as number[];
       const category_id = args.category_id as number;
       await client.bulkUpdateArticlesCategory(args.portal_id as string, { ids, category_id }, acct(args));
-      return textResult(`Updated category of ${ids.length} article(s) to ${category_id}`);
+      return textResult(`Requested category ${category_id} for ${ids.length} article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.`);
     }
 
     case 'helpcenter_bulk_delete_articles': {
       const ids = args.ids as number[];
       await client.bulkDeleteArticles(args.portal_id as string, { ids }, acct(args));
-      return textResult(`Deleted ${ids.length} article(s)`);
+      return textResult(`Requested deletion of ${ids.length} article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.`);
     }
 
     case 'helpcenter_remove_portal_locale': {

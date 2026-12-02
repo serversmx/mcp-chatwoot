@@ -1271,7 +1271,8 @@ export class ChatwootClient {
     locale: string;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.delete(`/portals/${portalId}/remove_locale`, { data });
+    // Sent as a query param, matching Chatwoot's own dashboard client.
+    const res = await http.delete(`/portals/${portalId}/remove_locale`, { params: data });
     return res.data;
   }
 }

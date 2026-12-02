@@ -196,7 +196,7 @@ describe('Help Center Handlers', () => {
       portal_id: 'help', ...data, account_id: ACCOUNT_ID,
     }, false);
     expect(result.isError).toBe(false);
-    expect(result.content).toEqual([{ type: 'text', text: 'Updated status of 3 article(s) to published' }]);
+    expect(result.content).toEqual([{ type: 'text', text: 'Requested status "published" for 3 article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.' }]);
     scope.done();
   });
 
@@ -218,7 +218,7 @@ describe('Help Center Handlers', () => {
       portal_id: 'help', ...data, account_id: ACCOUNT_ID,
     }, false);
     expect(result.isError).toBe(false);
-    expect(result.content).toEqual([{ type: 'text', text: 'Updated category of 3 article(s) to 1' }]);
+    expect(result.content).toEqual([{ type: 'text', text: 'Requested category 1 for 3 article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.' }]);
     scope.done();
   });
 
@@ -240,13 +240,24 @@ describe('Help Center Handlers', () => {
       portal_id: 'help', ...data, account_id: ACCOUNT_ID,
     }, false);
     expect(result.isError).toBe(false);
-    expect(result.content).toEqual([{ type: 'text', text: 'Deleted 3 article(s)' }]);
+    expect(result.content).toEqual([{ type: 'text', text: 'Requested deletion of 3 article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.' }]);
+    scope.done();
+  });
+
+  it('helpcenter_bulk_delete_articles surfaces 422 when no article matches', async () => {
+    const data = { ids: [999] };
+    scope.delete('/portals/help/articles/bulk_actions/delete_articles', data).reply(422, { message: 'No articles found' });
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_bulk_delete_articles', {
+      portal_id: 'help', ...data, account_id: ACCOUNT_ID,
+    }, false);
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toBe('Chatwoot API Error (422): No articles found');
     scope.done();
   });
 
   it('helpcenter_remove_portal_locale returns the expected result', async () => {
     const data = { locale: 'es' };
-    scope.delete('/portals/help/remove_locale', data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+    scope.delete('/portals/help/remove_locale').query(data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
     const result = await handleHelpCenterToolCall(client, 'helpcenter_remove_portal_locale', {
       portal_id: 'help', ...data, account_id: ACCOUNT_ID,
     }, false);
@@ -257,7 +268,7 @@ describe('Help Center Handlers', () => {
 
   it('helpcenter_remove_portal_locale reports 422 errors', async () => {
     const data = { locale: 'es' };
-    scope.delete('/portals/help/remove_locale', data).reply(422, { message: 'Validation failed' });
+    scope.delete('/portals/help/remove_locale').query(data).reply(422, { message: 'Validation failed' });
     const result = await handleHelpCenterToolCall(client, 'helpcenter_remove_portal_locale', {
       portal_id: 'help', ...data,
     }, false);
