@@ -21,6 +21,10 @@ const DESTRUCTIVE_TOOLS = new Set([
   'merge_contacts',
   'create_webhook',
   'update_webhook',
+  'delete_conversation_custom_attributes',
+  'delete_company',
+  'delete_company_custom_attributes',
+  'remove_company_contact',
 ]);
 
 function textResult(content: string, isError = false): CallToolResult {
@@ -162,6 +166,7 @@ async function dispatch(
         team_id: args.team_id as number | undefined,
         labels: args.labels as string[] | undefined,
         page: args.page as number | undefined,
+        sort_by: args.sort_by as string | undefined,
       }, acct(args));
       return jsonResult(data);
     }
@@ -233,6 +238,7 @@ async function dispatch(
         {
           private: args.private as boolean | undefined,
           message_type: args.message_type as 'outgoing' | 'incoming' | undefined,
+          in_reply_to: args.in_reply_to as number | undefined,
         },
         acct(args),
       );
@@ -547,6 +553,7 @@ async function dispatch(
         args.filters as Array<Record<string, unknown>>,
         args.page as number | undefined,
         acct(args),
+        { sort_by: args.sort_by as string | undefined },
       );
       return jsonResult(data);
     }
@@ -734,6 +741,154 @@ async function dispatch(
     // ─── Profile ─────────────────────────────────────────
     case 'get_profile': {
       const data = await client.getProfile(acct(args));
+      return jsonResult(data);
+    }
+
+    // ─── Inbox message templates ─────────────────────────
+    case 'list_message_templates': {
+      const data = await client.listMessageTemplates(
+        args.inbox_id as number,
+        args.name as string | undefined,
+        acct(args),
+      );
+      return jsonResult(data);
+    }
+
+    // ─── Conversations (unread counts, custom attributes) ─
+    case 'get_conversation_unread_counts': {
+      const data = await client.getConversationUnreadCounts(acct(args));
+      return jsonResult(data);
+    }
+
+    case 'delete_conversation_custom_attributes': {
+      const data = await client.deleteConversationCustomAttributes(
+        args.conversation_id as number,
+        args.custom_attributes as string[],
+        acct(args),
+      );
+      return jsonResult(data);
+    }
+
+    // ─── Companies (CRM) ─────────────────────────────────
+    case 'list_companies': {
+      const data = await client.listCompanies({
+        page: args.page as number | undefined,
+        sort: args.sort as string | undefined,
+      }, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'search_companies': {
+      const data = await client.searchCompanies(args.q as string, {
+        page: args.page as number | undefined,
+        sort: args.sort as string | undefined,
+      }, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'get_company': {
+      const data = await client.getCompany(args.company_id as number, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'create_company': {
+      const data = await client.createCompany({
+        name: args.name as string,
+        domain: args.domain as string | undefined,
+        description: args.description as string | undefined,
+        additional_attributes: args.additional_attributes as Record<string, unknown> | undefined,
+        custom_attributes: args.custom_attributes as Record<string, unknown> | undefined,
+      }, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'update_company': {
+      const data = await client.updateCompany(args.company_id as number, {
+        name: args.name as string | undefined,
+        domain: args.domain as string | undefined,
+        description: args.description as string | undefined,
+        additional_attributes: args.additional_attributes as Record<string, unknown> | undefined,
+        custom_attributes: args.custom_attributes as Record<string, unknown> | undefined,
+      }, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'delete_company': {
+      await client.deleteCompany(args.company_id as number, acct(args));
+      return textResult('Company deleted successfully.');
+    }
+
+    case 'delete_company_custom_attributes': {
+      const data = await client.deleteCompanyCustomAttributes(
+        args.company_id as number,
+        args.custom_attributes as string[],
+        acct(args),
+      );
+      return jsonResult(data);
+    }
+
+    case 'list_company_contacts': {
+      const data = await client.listCompanyContacts(args.company_id as number, {
+        q: args.q as string | undefined,
+        page: args.page as number | undefined,
+      }, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'search_company_contacts': {
+      const data = await client.searchCompanyContactCandidates(
+        args.company_id as number,
+        args.q as string,
+        args.page as number | undefined,
+        acct(args),
+      );
+      return jsonResult(data);
+    }
+
+    case 'add_company_contact': {
+      const data = await client.addCompanyContact(
+        args.company_id as number,
+        args.contact_id as number,
+        acct(args),
+      );
+      return jsonResult(data);
+    }
+
+    case 'remove_company_contact': {
+      await client.removeCompanyContact(
+        args.company_id as number,
+        args.contact_id as number,
+        acct(args),
+      );
+      return textResult('Contact removed from company successfully.');
+    }
+
+    case 'list_company_conversations': {
+      const data = await client.listCompanyConversations(args.company_id as number, {
+        sort_by: args.sort_by as string | undefined,
+        page: args.page as number | undefined,
+      }, acct(args));
+      return jsonResult(data);
+    }
+
+    case 'filter_company_conversations': {
+      const data = await client.filterCompanyConversations(
+        args.company_id as number,
+        args.filters as Array<Record<string, unknown>>,
+        {
+          page: args.page as number | undefined,
+          sort_by: args.sort_by as string | undefined,
+        },
+        acct(args),
+      );
+      return jsonResult(data);
+    }
+
+    case 'list_company_notes': {
+      const data = await client.listCompanyNotes(args.company_id as number, {
+        q: args.q as string | undefined,
+        page: args.page as number | undefined,
+      }, acct(args));
       return jsonResult(data);
     }
 

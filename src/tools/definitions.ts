@@ -8,6 +8,24 @@ const accountIdProperty = {
   },
 };
 
+const SORT_BY_VALUES = [
+  'last_activity_at_asc',
+  'last_activity_at_desc',
+  'last_message_at_asc',
+  'last_message_at_desc',
+  'created_at_asc',
+  'created_at_desc',
+  'priority_asc',
+  'priority_desc',
+  'waiting_since_asc',
+  'waiting_since_desc',
+  'priority_desc_created_at_asc',
+  'unread',
+];
+
+const COMPANY_SORT_DESC =
+  'Sort field: name, domain, created_at, last_activity_at or contacts_count. Prefix with "-" for descending (e.g. "-created_at").';
+
 export const tools: Tool[] = [
   // ─── Health ──────────────────────────────────────────────
   {
@@ -142,6 +160,11 @@ export const tools: Tool[] = [
           description: 'Filter by label names',
         },
         page: { type: 'number', description: 'Page number (default: 1)' },
+        sort_by: {
+          type: 'string',
+          description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.',
+          enum: SORT_BY_VALUES,
+        },
         ...accountIdProperty,
       },
     },
@@ -266,6 +289,10 @@ export const tools: Tool[] = [
           type: 'string',
           description: 'Message type',
           enum: ['outgoing', 'incoming'],
+        },
+        in_reply_to: {
+          type: 'number',
+          description: 'ID of the message in this conversation that this message replies to (sent as content_attributes.in_reply_to)',
         },
         ...accountIdProperty,
       },
@@ -997,6 +1024,11 @@ export const tools: Tool[] = [
             'Array of filter objects (e.g., [{"attribute_key":"status","filter_operator":"equal_to","values":["open"],"query_operator":"AND"}])',
         },
         page: { type: 'number', description: 'Page number (default: 1)' },
+        sort_by: {
+          type: 'string',
+          description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.',
+          enum: SORT_BY_VALUES,
+        },
         ...accountIdProperty,
       },
       required: ['filters'],
@@ -1347,6 +1379,258 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: { ...accountIdProperty },
+    },
+  },
+
+  // ─── Inbox message templates ──────────────────────────
+  {
+    name: 'list_message_templates',
+    description:
+      'List the WhatsApp message templates synced for an inbox (WhatsApp Cloud and Twilio WhatsApp inboxes only). Optionally filter by exact template name.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        inbox_id: { type: 'number', description: 'The inbox ID' },
+        name: { type: 'string', description: 'Exact template name to filter by (friendly_name for Twilio WhatsApp)' },
+        ...accountIdProperty,
+      },
+      required: ['inbox_id'],
+    },
+  },
+
+  // ─── Conversations (unread counts, custom attributes) ─
+  {
+    name: 'get_conversation_unread_counts',
+    description:
+      'Get unread conversation counts for the current agent, grouped by inbox, label and team. Requires the conversation_unread_counts feature enabled on the account (403 otherwise).',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        ...accountIdProperty,
+      },
+    },
+  },
+  {
+    name: 'delete_conversation_custom_attributes',
+    description:
+      'Remove specific custom attribute keys from a conversation. DESTRUCTIVE: blocked in safe mode.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        conversation_id: { type: 'number', description: 'The conversation ID' },
+        custom_attributes: { type: 'array', items: { type: 'string' }, description: 'Custom attribute keys to remove' },
+        ...accountIdProperty,
+      },
+      required: ['conversation_id', 'custom_attributes'],
+    },
+  },
+
+  // ─── Companies (CRM) ─────────────────────────────────
+  {
+    name: 'list_companies',
+    description:
+      'List companies (50 per page). Requires the companies feature enabled on the account.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        sort: { type: 'string', description: COMPANY_SORT_DESC },
+        ...accountIdProperty,
+      },
+    },
+  },
+  {
+    name: 'search_companies',
+    description:
+      'Search companies by name or domain.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        q: { type: 'string', description: 'Search query (name or domain)' },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        sort: { type: 'string', description: COMPANY_SORT_DESC },
+        ...accountIdProperty,
+      },
+      required: ['q'],
+    },
+  },
+  {
+    name: 'get_company',
+    description:
+      'Get a company by ID.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        ...accountIdProperty,
+      },
+      required: ['company_id'],
+    },
+  },
+  {
+    name: 'create_company',
+    description:
+      'Create a company.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        name: { type: 'string', description: 'Company name' },
+        domain: { type: 'string', description: 'Company domain (e.g. example.com)' },
+        description: { type: 'string', description: 'Company description' },
+        additional_attributes: { type: 'object', description: 'Additional attributes (e.g. social_profiles with http(s) URLs)' },
+        custom_attributes: { type: 'object', description: 'Custom attributes as key-value pairs' },
+        ...accountIdProperty,
+      },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'update_company',
+    description:
+      'Update a company. Custom attributes are merged with existing ones.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        name: { type: 'string', description: 'Company name' },
+        domain: { type: 'string', description: 'Company domain' },
+        description: { type: 'string', description: 'Company description' },
+        additional_attributes: { type: 'object', description: 'Additional attributes' },
+        custom_attributes: { type: 'object', description: 'Custom attributes to merge as key-value pairs' },
+        ...accountIdProperty,
+      },
+      required: ['company_id'],
+    },
+  },
+  {
+    name: 'delete_company',
+    description:
+      'Delete a company (processed asynchronously). DESTRUCTIVE: blocked in safe mode.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        ...accountIdProperty,
+      },
+      required: ['company_id'],
+    },
+  },
+  {
+    name: 'delete_company_custom_attributes',
+    description:
+      'Remove specific custom attribute keys from a company. DESTRUCTIVE: blocked in safe mode.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        custom_attributes: { type: 'array', items: { type: 'string' }, description: 'Custom attribute keys to remove' },
+        ...accountIdProperty,
+      },
+      required: ['company_id', 'custom_attributes'],
+    },
+  },
+  {
+    name: 'list_company_contacts',
+    description:
+      'List contacts that belong to a company (25 per page), optionally filtered by name, email, phone or identifier.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        q: { type: 'string', description: 'Filter by name, email, phone number or identifier' },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        ...accountIdProperty,
+      },
+      required: ['company_id'],
+    },
+  },
+  {
+    name: 'search_company_contacts',
+    description:
+      'Search account contacts that are NOT yet in the company (candidates to add), by name, email, phone or identifier.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        q: { type: 'string', description: 'Search query' },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        ...accountIdProperty,
+      },
+      required: ['company_id', 'q'],
+    },
+  },
+  {
+    name: 'add_company_contact',
+    description:
+      'Add an existing contact to a company.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        contact_id: { type: 'number', description: 'The contact ID to add' },
+        ...accountIdProperty,
+      },
+      required: ['company_id', 'contact_id'],
+    },
+  },
+  {
+    name: 'remove_company_contact',
+    description:
+      'Remove a contact from a company (the contact itself is not deleted). DESTRUCTIVE: blocked in safe mode.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        contact_id: { type: 'number', description: 'The contact ID to remove' },
+        ...accountIdProperty,
+      },
+      required: ['company_id', 'contact_id'],
+    },
+  },
+  {
+    name: 'list_company_conversations',
+    description:
+      'List conversations of all contacts in a company.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc)', enum: SORT_BY_VALUES },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        ...accountIdProperty,
+      },
+      required: ['company_id'],
+    },
+  },
+  {
+    name: 'filter_company_conversations',
+    description:
+      'Filter the conversations of a company using advanced query conditions (same filter format as filter_conversations).',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        filters: { type: 'array', items: { type: 'object' }, description: 'Array of filter objects (attribute_key, filter_operator, values, query_operator)' },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc)', enum: SORT_BY_VALUES },
+        ...accountIdProperty,
+      },
+      required: ['company_id', 'filters'],
+    },
+  },
+  {
+    name: 'list_company_notes',
+    description:
+      'List notes of all contacts in a company (20 per page), optionally filtered by text. Read-only: notes are created on contacts.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        company_id: { type: 'number', description: 'The company ID' },
+        q: { type: 'string', description: 'Filter notes containing this text' },
+        page: { type: 'number', description: 'Page number (default: 1)' },
+        ...accountIdProperty,
+      },
+      required: ['company_id'],
     },
   },
 ];

@@ -20,7 +20,7 @@ const PLATFORM_TOKEN = 'platform-test-token';
 describe('Safe Mode Guardrails', () => {
   // ─── Core: MCP_SAFE_MODE ───────────────────────────
 
-  describe('Core MCP_SAFE_MODE (14 tools)', () => {
+  describe('Core MCP_SAFE_MODE (18 tools)', () => {
     let client: ChatwootClient;
 
     beforeEach(() => {
@@ -48,10 +48,14 @@ describe('Safe Mode Guardrails', () => {
       { name: 'merge_contacts', args: { base_contact_id: 1, mergee_contact_id: 2 } },
       { name: 'create_webhook', args: { url: 'https://hook.test', subscriptions: ['message_created'] } },
       { name: 'update_webhook', args: { webhook_id: 1, url: 'https://hook.test' } },
+      { name: 'delete_conversation_custom_attributes', args: { conversation_id: 1, custom_attributes: ['a'] } },
+      { name: 'delete_company', args: { company_id: 1 } },
+      { name: 'delete_company_custom_attributes', args: { company_id: 1, custom_attributes: ['a'] } },
+      { name: 'remove_company_contact', args: { company_id: 1, contact_id: 1 } },
     ];
 
-    it('exactly 14 core destructive tools', () => {
-      expect(CORE_DESTRUCTIVE_TOOLS).toHaveLength(14);
+    it('exactly 18 core destructive tools', () => {
+      expect(CORE_DESTRUCTIVE_TOOLS).toHaveLength(18);
     });
 
     for (const { name, args } of CORE_DESTRUCTIVE_TOOLS) {
@@ -301,8 +305,8 @@ describe('Safe Mode Guardrails', () => {
   // ─── Cross-bucket: total blocked count ─────────────
 
   describe('total blocked counts match documentation', () => {
-    it('core (14) + enterprise (3) + helpcenter (3) = 20 destructive via MCP_SAFE_MODE', () => {
-      expect(14 + 3 + 3).toBe(20);
+    it('core (18) + enterprise (3) + helpcenter (3) = 24 destructive via MCP_SAFE_MODE', () => {
+      expect(18 + 3 + 3).toBe(24);
     });
 
     it('platform write tools = 11 via MCP_PLATFORM_SAFE_MODE', () => {

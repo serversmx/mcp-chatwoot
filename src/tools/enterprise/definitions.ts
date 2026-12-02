@@ -18,6 +18,19 @@ export const enterpriseTools: Tool[] = [
       type: 'object' as const,
       properties: {
         page: { type: 'number', description: 'Page number (default: 1)' },
+        q: { type: 'string', description: 'Search by user name, username or email (partial match)' },
+        types: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Filter by auditable type (e.g. ["Inbox", "Team", "User"])',
+        },
+        since: { type: 'number', description: 'Unix timestamp (seconds) — only entries created at or after this time' },
+        until: { type: 'number', description: 'Unix timestamp (seconds) — only entries created at or before this time' },
+        sort: {
+          type: 'string',
+          description: 'Sort by created_at (default: desc)',
+          enum: ['asc', 'desc'],
+        },
         ...accountIdProperty,
       },
     },
