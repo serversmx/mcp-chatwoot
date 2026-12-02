@@ -1,11 +1,11 @@
 # mcp-chatwoot
 
-[![Release](https://img.shields.io/github/v/release/RenatoAscencio/mcp-chatwoot?label=release&color=brightgreen)](https://github.com/RenatoAscencio/mcp-chatwoot/releases)
-[![License](https://img.shields.io/github/license/RenatoAscencio/mcp-chatwoot?color=blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/serversmx/mcp-chatwoot?label=release&color=brightgreen)](https://github.com/serversmx/mcp-chatwoot/releases)
+[![License](https://img.shields.io/github/license/serversmx/mcp-chatwoot?color=blue)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/typescript-5.9-blue?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Docker](https://img.shields.io/github/actions/workflow/status/RenatoAscencio/mcp-chatwoot/docker-publish.yml?label=docker&logo=docker)](https://github.com/RenatoAscencio/mcp-chatwoot/actions/workflows/docker-publish.yml)
-[![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/RenatoAscencio/mcp-chatwoot/pkgs/container/mcp-chatwoot)
+[![Docker](https://img.shields.io/github/actions/workflow/status/serversmx/mcp-chatwoot/docker-publish.yml?label=docker&logo=docker)](https://github.com/serversmx/mcp-chatwoot/actions/workflows/docker-publish.yml)
+[![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/serversmx/mcp-chatwoot/pkgs/container/mcp-chatwoot)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2)](https://modelcontextprotocol.io)
 [![Tools](https://img.shields.io/badge/tools-133-orange)](#buckets-overview)
 [![Tests](https://img.shields.io/badge/tests-240%20passing-success)](#development)
@@ -108,7 +108,7 @@ docker run -d \
   -e MCP_MODE=http \
   -e AUTH_TOKEN=your_secret \
   -p 3000:3000 \
-  ghcr.io/renatoascencio/mcp-chatwoot:latest
+  ghcr.io/serversmx/mcp-chatwoot:latest
 ```
 
 ### Option B: Local install
@@ -116,7 +116,7 @@ docker run -d \
 #### 1. Clone and build
 
 ```bash
-git clone https://github.com/RenatoAscencio/mcp-chatwoot.git
+git clone https://github.com/serversmx/mcp-chatwoot.git
 cd mcp-chatwoot
 npm install
 npm run build
@@ -279,14 +279,14 @@ All Application API tools accept an `account_id` parameter. When `CHATWOOT_ACCOU
 Pre-built multi-arch images (amd64 + arm64) are published to GitHub Container Registry on every release:
 
 ```bash
-docker pull ghcr.io/renatoascencio/mcp-chatwoot:latest
+docker pull ghcr.io/serversmx/mcp-chatwoot:latest
 docker run -d \
   -e CHATWOOT_BASE_URL=https://your-chatwoot.com \
   -e CHATWOOT_API_TOKEN=your_token \
   -e MCP_MODE=http \
   -e AUTH_TOKEN=your_secret \
   -p 3000:3000 \
-  ghcr.io/renatoascencio/mcp-chatwoot:latest
+  ghcr.io/serversmx/mcp-chatwoot:latest
 ```
 
 Or use `docker-compose.yml` from the repo as a starting point.
