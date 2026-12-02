@@ -9,6 +9,7 @@ import { ChatwootPublicClient } from './api/public-client.js';
 import { ChatwootPlatformClient } from './api/platform-client.js';
 import { getChatwootConfig, getPlatformConfig, getBucketConfig } from './utils/config.js';
 import { logger } from './utils/logger.js';
+import { SERVER_VERSION } from './utils/version.js';
 import { tools as coreTools } from './tools/definitions.js';
 import { handleToolCall } from './tools/handlers.js';
 import { publicTools } from './tools/public/definitions.js';
@@ -70,7 +71,7 @@ export function createServer(): Server {
   const server = new Server(
     {
       name: 'mcp-chatwoot',
-      version: '0.6.0',
+      version: SERVER_VERSION,
     },
     {
       capabilities: {

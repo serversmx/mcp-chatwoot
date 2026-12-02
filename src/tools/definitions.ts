@@ -467,7 +467,7 @@ export const tools: Tool[] = [
   {
     name: 'get_conversation_counts',
     description:
-      'Get conversation count statistics grouped by status (open, pending, resolved, etc.).',
+      'Get conversation counts (mine, assigned, unassigned, all) for a given status. Defaults to open conversations.',
     inputSchema: {
       type: 'object' as const,
       properties: {

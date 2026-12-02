@@ -1,6 +1,7 @@
 import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ChatwootPlatformClient, PlatformApiError } from '../../api/platform-client.js';
 import { logger } from '../../utils/logger.js';
+import { sanitizeResponse } from '../../utils/sanitize.js';
 
 type ToolArgs = Record<string, unknown>;
 
@@ -24,7 +25,7 @@ function textResult(content: string, isError = false): CallToolResult {
 }
 
 function jsonResult(data: unknown): CallToolResult {
-  return textResult(JSON.stringify(data, null, 2));
+  return textResult(JSON.stringify(sanitizeResponse(data), null, 2));
 }
 
 function errorResult(error: unknown): CallToolResult {

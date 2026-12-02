@@ -1,5 +1,22 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+- Tool responses are now sanitized before reaching the MCP client: credential fields are removed at any depth in every bucket (fixes #3). Covered keys: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token`, `pubsub_token` (see `src/utils/sanitize.ts`).
+  - **Behavior change:** tools that previously returned an `access_token` or webhook/bot `secret` (e.g. `get_profile`, Platform agent bot/user tools, `list_webhooks`) no longer include it. Retrieve credentials from the Chatwoot dashboard instead.
+- Updated dependencies to clear all `npm audit` advisories:
+  - `@modelcontextprotocol/sdk`: 1.29.0 → 1.32.2
+  - `axios`: 1.16.0 → 1.22.0
+  - `express`: 5.x → 5.3.0
+  - `zod`: 3.x → 4.6.7 (peer of the MCP SDK; not imported directly)
+
+### Fixed
+- `get_profile` now calls the root-level `/api/v1/profile` endpoint instead of the non-existent account-scoped path (fixes #2).
+- `get_conversation_counts` now uses `/conversations/meta` (the previous `/conversations/counts` route does not exist in Chatwoot).
+- `set_conversation_priority` with `none` now sends `null`, which is what Chatwoot expects to clear the priority.
+- The server reports its real version (read from `package.json`) instead of a hardcoded value.
+
 ## [0.6.1] — 2026-05-06
 
 ### Changed
