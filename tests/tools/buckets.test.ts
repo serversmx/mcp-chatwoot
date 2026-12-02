@@ -27,18 +27,18 @@ describe('Bucket Registration', () => {
       expect(enterpriseTools).toHaveLength(8);
     });
 
-    it('help center tools = 15', () => {
-      expect(helpCenterTools).toHaveLength(15);
+    it('help center tools = 19', () => {
+      expect(helpCenterTools).toHaveLength(19);
     });
 
-    it('all buckets total = 150', () => {
+    it('all buckets total = 154', () => {
       const total =
         coreTools.length +
         publicTools.length +
         platformTools.length +
         enterpriseTools.length +
         helpCenterTools.length;
-      expect(total).toBe(150);
+      expect(total).toBe(154);
     });
   });
 
@@ -185,7 +185,7 @@ describe('Bucket Registration', () => {
       expect(getBucketConfig().platformSafeMode).toBe(false);
     });
 
-    it('simulates all-on: 150 tools total', () => {
+    it('simulates all-on: 154 tools total', () => {
       process.env.MCP_ENABLE_PUBLIC_API = 'true';
       process.env.MCP_ENABLE_PLATFORM_API = 'true';
       process.env.MCP_ENABLE_ENTERPRISE = 'true';
@@ -197,7 +197,7 @@ describe('Bucket Registration', () => {
       if (config.platformApi) count += platformTools.length;
       if (config.enterprise) count += enterpriseTools.length;
       if (config.helpCenter) count += helpCenterTools.length;
-      expect(count).toBe(150);
+      expect(count).toBe(154);
     });
 
     it('simulates core-only (default): 98 tools', () => {

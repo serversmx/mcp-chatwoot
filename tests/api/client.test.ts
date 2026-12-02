@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import nock from 'nock';
 import { ChatwootClient, ChatwootApiError } from '../../src/api/client.js';
 
-const BASE_URL = 'https://test.chatwoot.com';
+const BASE_URL = 'https://chatwoot.example.com';
 const ACCOUNT_ID = 1;
 const API_TOKEN = 'test-token';
 
@@ -635,6 +635,103 @@ describe('ChatwootClient', () => {
       const result = await client.listContacts(1, 'name', 99);
       expect(result).toEqual({ payload: [] });
       altScope.done();
+    });
+  });
+
+  // ─── Help Center bulk actions and locales ────────────
+
+  describe('bulkUpdateArticlesStatus', () => {
+    it('calls PATCH with the expected path and body', async () => {
+      const data = { ids: [1, 2, 3], status: 'published' as const };
+      scope.patch('/portals/help/articles/bulk_actions/update_status', data).reply(200);
+      await expect(client.bulkUpdateArticlesStatus('help', data)).resolves.toBeUndefined();
+      scope.done();
+    });
+
+    it('honors an explicit account_id without a default account', async () => {
+      const multi = new ChatwootClient({ baseUrl: BASE_URL, apiToken: API_TOKEN });
+      const data = { ids: [1, 2, 3], status: 'published' as const };
+      scope.patch('/portals/help/articles/bulk_actions/update_status', data).reply(200);
+      await expect(multi.bulkUpdateArticlesStatus('help', data, ACCOUNT_ID)).resolves.toBeUndefined();
+      scope.done();
+    });
+
+    it('propagates 422 validation errors', async () => {
+      const data = { ids: [1, 2, 3], status: 'published' as const };
+      scope.patch('/portals/help/articles/bulk_actions/update_status', data).reply(422, { message: 'Validation failed' });
+      await expect(client.bulkUpdateArticlesStatus('help', data)).rejects.toMatchObject({
+        name: 'ChatwootApiError', statusCode: 422, message: 'Validation failed',
+      });
+      scope.done();
+    });
+  });
+
+  describe('bulkUpdateArticlesCategory', () => {
+    it('calls PATCH with the expected path and body', async () => {
+      const data = { ids: [1, 2, 3], category_id: 1 };
+      scope.patch('/portals/help/articles/bulk_actions/update_category', data).reply(200);
+      await expect(client.bulkUpdateArticlesCategory('help', data)).resolves.toBeUndefined();
+      scope.done();
+    });
+
+    it('honors an explicit account_id without a default account', async () => {
+      const multi = new ChatwootClient({ baseUrl: BASE_URL, apiToken: API_TOKEN });
+      const data = { ids: [1, 2, 3], category_id: 1 };
+      scope.patch('/portals/help/articles/bulk_actions/update_category', data).reply(200);
+      await expect(multi.bulkUpdateArticlesCategory('help', data, ACCOUNT_ID)).resolves.toBeUndefined();
+      scope.done();
+    });
+
+    it('propagates 422 validation errors', async () => {
+      const data = { ids: [1, 2, 3], category_id: 1 };
+      scope.patch('/portals/help/articles/bulk_actions/update_category', data).reply(422, { message: 'Validation failed' });
+      await expect(client.bulkUpdateArticlesCategory('help', data)).rejects.toMatchObject({
+        name: 'ChatwootApiError', statusCode: 422, message: 'Validation failed',
+      });
+      scope.done();
+    });
+  });
+
+  describe('bulkDeleteArticles', () => {
+    it('calls DELETE with the expected path and body', async () => {
+      const data = { ids: [1, 2, 3] };
+      scope.delete('/portals/help/articles/bulk_actions/delete_articles', data).reply(200);
+      await expect(client.bulkDeleteArticles('help', data)).resolves.toBeUndefined();
+      scope.done();
+    });
+
+    it('honors an explicit account_id without a default account', async () => {
+      const multi = new ChatwootClient({ baseUrl: BASE_URL, apiToken: API_TOKEN });
+      const data = { ids: [1, 2, 3] };
+      scope.delete('/portals/help/articles/bulk_actions/delete_articles', data).reply(200);
+      await expect(multi.bulkDeleteArticles('help', data, ACCOUNT_ID)).resolves.toBeUndefined();
+      scope.done();
+    });
+  });
+
+  describe('removePortalLocale', () => {
+    it('calls DELETE with the expected path and body', async () => {
+      const data = { locale: 'es' };
+      scope.delete('/portals/help/remove_locale', data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+      await expect(client.removePortalLocale('help', data)).resolves.toEqual({ id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+      scope.done();
+    });
+
+    it('honors an explicit account_id without a default account', async () => {
+      const multi = new ChatwootClient({ baseUrl: BASE_URL, apiToken: API_TOKEN });
+      const data = { locale: 'es' };
+      scope.delete('/portals/help/remove_locale', data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+      await expect(multi.removePortalLocale('help', data, ACCOUNT_ID)).resolves.toEqual({ id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+      scope.done();
+    });
+
+    it('propagates 422 validation errors', async () => {
+      const data = { locale: 'es' };
+      scope.delete('/portals/help/remove_locale', data).reply(422, { message: 'Validation failed' });
+      await expect(client.removePortalLocale('help', data)).rejects.toMatchObject({
+        name: 'ChatwootApiError', statusCode: 422, message: 'Validation failed',
+      });
+      scope.done();
     });
   });
 });

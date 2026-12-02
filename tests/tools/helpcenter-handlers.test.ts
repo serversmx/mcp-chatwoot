@@ -3,7 +3,7 @@ import nock from 'nock';
 import { ChatwootClient } from '../../src/api/client.js';
 import { handleHelpCenterToolCall } from '../../src/tools/helpcenter/handlers.js';
 
-const BASE_URL = 'https://test.chatwoot.com';
+const BASE_URL = 'https://chatwoot.example.com';
 const ACCOUNT_ID = 1;
 const API_TOKEN = 'test-token';
 
@@ -188,4 +188,82 @@ describe('Help Center Handlers', () => {
     expect(result.isError).toBe(true);
     expect((result.content[0] as { text: string }).text).toContain('404');
   });
+
+  it('helpcenter_bulk_update_articles_status returns the expected result', async () => {
+    const data = { ids: [1, 2, 3], status: 'published' as const };
+    scope.patch('/portals/help/articles/bulk_actions/update_status', data).reply(200);
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_bulk_update_articles_status', {
+      portal_id: 'help', ...data, account_id: ACCOUNT_ID,
+    }, false);
+    expect(result.isError).toBe(false);
+    expect(result.content).toEqual([{ type: 'text', text: 'Updated status of 3 article(s) to published' }]);
+    scope.done();
+  });
+
+  it('helpcenter_bulk_update_articles_status reports 422 errors', async () => {
+    const data = { ids: [1, 2, 3], status: 'published' as const };
+    scope.patch('/portals/help/articles/bulk_actions/update_status', data).reply(422, { message: 'Validation failed' });
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_bulk_update_articles_status', {
+      portal_id: 'help', ...data,
+    }, false);
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toBe('Chatwoot API Error (422): Validation failed');
+    scope.done();
+  });
+
+  it('helpcenter_bulk_update_articles_category returns the expected result', async () => {
+    const data = { ids: [1, 2, 3], category_id: 1 };
+    scope.patch('/portals/help/articles/bulk_actions/update_category', data).reply(200);
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_bulk_update_articles_category', {
+      portal_id: 'help', ...data, account_id: ACCOUNT_ID,
+    }, false);
+    expect(result.isError).toBe(false);
+    expect(result.content).toEqual([{ type: 'text', text: 'Updated category of 3 article(s) to 1' }]);
+    scope.done();
+  });
+
+  it('helpcenter_bulk_update_articles_category reports 422 errors', async () => {
+    const data = { ids: [1, 2, 3], category_id: 1 };
+    scope.patch('/portals/help/articles/bulk_actions/update_category', data).reply(422, { message: 'Validation failed' });
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_bulk_update_articles_category', {
+      portal_id: 'help', ...data,
+    }, false);
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toBe('Chatwoot API Error (422): Validation failed');
+    scope.done();
+  });
+
+  it('helpcenter_bulk_delete_articles returns the expected result', async () => {
+    const data = { ids: [1, 2, 3] };
+    scope.delete('/portals/help/articles/bulk_actions/delete_articles', data).reply(200);
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_bulk_delete_articles', {
+      portal_id: 'help', ...data, account_id: ACCOUNT_ID,
+    }, false);
+    expect(result.isError).toBe(false);
+    expect(result.content).toEqual([{ type: 'text', text: 'Deleted 3 article(s)' }]);
+    scope.done();
+  });
+
+  it('helpcenter_remove_portal_locale returns the expected result', async () => {
+    const data = { locale: 'es' };
+    scope.delete('/portals/help/remove_locale', data).reply(200, { id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_remove_portal_locale', {
+      portal_id: 'help', ...data, account_id: ACCOUNT_ID,
+    }, false);
+    expect(result.isError).toBe(false);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual({ id: 1, slug: 'help', config: { allowed_locales: ['en'] } });
+    scope.done();
+  });
+
+  it('helpcenter_remove_portal_locale reports 422 errors', async () => {
+    const data = { locale: 'es' };
+    scope.delete('/portals/help/remove_locale', data).reply(422, { message: 'Validation failed' });
+    const result = await handleHelpCenterToolCall(client, 'helpcenter_remove_portal_locale', {
+      portal_id: 'help', ...data,
+    }, false);
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as { text: string }).text).toBe('Chatwoot API Error (422): Validation failed');
+    scope.done();
+  });
+
 });

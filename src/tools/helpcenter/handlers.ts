@@ -10,6 +10,8 @@ const HELPCENTER_DESTRUCTIVE_TOOLS = new Set([
   'helpcenter_delete_portal',
   'helpcenter_delete_article',
   'helpcenter_delete_category',
+  'helpcenter_bulk_delete_articles',
+  'helpcenter_remove_portal_locale',
 ]);
 
 function textResult(content: string, isError = false): CallToolResult {
@@ -148,6 +150,33 @@ async function dispatchHelpCenter(
 
     case 'helpcenter_delete_category': {
       const result = await client.deleteCategory(args.portal_id as string, args.category_id as number, acct(args));
+      return jsonResult(result);
+    }
+
+    case 'helpcenter_bulk_update_articles_status': {
+      const ids = args.ids as number[];
+      const status = args.status as Parameters<typeof client.bulkUpdateArticlesStatus>[1]['status'];
+      await client.bulkUpdateArticlesStatus(args.portal_id as string, { ids, status }, acct(args));
+      return textResult(`Updated status of ${ids.length} article(s) to ${status}`);
+    }
+
+    case 'helpcenter_bulk_update_articles_category': {
+      const ids = args.ids as number[];
+      const category_id = args.category_id as number;
+      await client.bulkUpdateArticlesCategory(args.portal_id as string, { ids, category_id }, acct(args));
+      return textResult(`Updated category of ${ids.length} article(s) to ${category_id}`);
+    }
+
+    case 'helpcenter_bulk_delete_articles': {
+      const ids = args.ids as number[];
+      await client.bulkDeleteArticles(args.portal_id as string, { ids }, acct(args));
+      return textResult(`Deleted ${ids.length} article(s)`);
+    }
+
+    case 'helpcenter_remove_portal_locale': {
+      const result = await client.removePortalLocale(args.portal_id as string, {
+        locale: args.locale as string,
+      }, acct(args));
       return jsonResult(result);
     }
 
