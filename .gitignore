@@ -11,3 +11,6 @@ CLAUDE.md
 
 # Wallaby.js test runner (personal IDE config)
 wallaby.js
+
+# Playwright MCP output
+.playwright-mcp/
