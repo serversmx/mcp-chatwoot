@@ -1,4 +1,4 @@
-# mcp-chatwoot — Scope (Unreleased (post v0.6.1))
+# mcp-chatwoot — Scope (v0.7.0)
 
 ## What This Project Covers
 

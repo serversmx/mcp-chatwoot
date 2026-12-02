@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0] — 2026-12-02
 
 ### Added
 - **Companies (CRM)**, 14 core tools: `list_companies`, `search_companies`, `get_company`, `create_company`, `update_company`, `delete_company`, `delete_company_custom_attributes`, `list_company_contacts`, `search_company_contacts`, `add_company_contact`, `remove_company_contact`, `list_company_conversations`, `filter_company_conversations`, `list_company_notes`. Requires the `companies` feature on the Chatwoot account.
@@ -19,6 +19,12 @@
   - `axios`: 1.16.0 → 1.22.0
   - `express`: 5.x → 5.3.0
   - `zod`: 3.x → 4.6.7 (peer of the MCP SDK; not imported directly)
+
+### Changed
+- The repository moved to the `serversmx` organization. The Docker image is now published as **`ghcr.io/serversmx/mcp-chatwoot`**; the old `ghcr.io/renatoascencio/mcp-chatwoot` no longer receives updates.
+- Images are built on GitHub-hosted runners for `linux/amd64` and `linux/arm64`.
+- New CI workflow runs lint, build and tests on Node 20 and 22 for every PR.
+- Multi-account mode is easier to discover: the `account_id` descriptions, `get_profile` and the missing-account error point to `get_profile`, which lists the accounts the token can access.
 
 ### Fixed
 - `get_profile` now calls the root-level `/api/v1/profile` endpoint instead of the non-existent account-scoped path (fixes #2).
