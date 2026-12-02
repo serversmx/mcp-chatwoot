@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+- **Companies (CRM)**, 14 core tools: `list_companies`, `search_companies`, `get_company`, `create_company`, `update_company`, `delete_company`, `delete_company_custom_attributes`, `list_company_contacts`, `search_company_contacts`, `add_company_contact`, `remove_company_contact`, `list_company_conversations`, `filter_company_conversations`, `list_company_notes`. Requires the `companies` feature on the Chatwoot account.
+- `list_message_templates`: WhatsApp message templates of an inbox, with an optional `name` filter.
+- `get_conversation_unread_counts` and `delete_conversation_custom_attributes`.
+- Help Center: `helpcenter_bulk_update_articles_status`, `helpcenter_bulk_update_articles_category`, `helpcenter_bulk_delete_articles`, `helpcenter_remove_portal_locale`.
+- New optional params: `sort_by` on `list_conversations` and `filter_conversations`; `in_reply_to` on `send_message`; `q`, `types`, `since`, `until` and `sort` on `enterprise_list_audit_logs`.
+- `MCP_SAFE_MODE` now also blocks `delete_company`, `delete_company_custom_attributes`, `remove_company_contact`, `delete_conversation_custom_attributes`, `helpcenter_bulk_delete_articles` and `helpcenter_remove_portal_locale` (26 tools in total).
+- Aligned with Chatwoot v4.20.3. 154 tools in total.
+
 ### Security
 - Tool responses are now sanitized before reaching the MCP client: credential fields are removed at any depth in every bucket (fixes #3). Covered keys: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token`, `pubsub_token` (see `src/utils/sanitize.ts`).
   - **Behavior change:** tools that previously returned an `access_token` or webhook/bot `secret` (e.g. `get_profile`, Platform agent bot/user tools, `list_webhooks`) no longer include it. Retrieve credentials from the Chatwoot dashboard instead.

@@ -10,6 +10,8 @@ const HELPCENTER_DESTRUCTIVE_TOOLS = new Set([
   'helpcenter_delete_portal',
   'helpcenter_delete_article',
   'helpcenter_delete_category',
+  'helpcenter_bulk_delete_articles',
+  'helpcenter_remove_portal_locale',
 ]);
 
 function textResult(content: string, isError = false): CallToolResult {
@@ -148,6 +150,33 @@ async function dispatchHelpCenter(
 
     case 'helpcenter_delete_category': {
       const result = await client.deleteCategory(args.portal_id as string, args.category_id as number, acct(args));
+      return jsonResult(result);
+    }
+
+    case 'helpcenter_bulk_update_articles_status': {
+      const ids = args.ids as number[];
+      const status = args.status as 'draft' | 'published' | 'archived';
+      await client.bulkUpdateArticlesStatus(args.portal_id as string, { ids, status }, acct(args));
+      return textResult(`Requested status "${status}" for ${ids.length} article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.`);
+    }
+
+    case 'helpcenter_bulk_update_articles_category': {
+      const ids = args.ids as number[];
+      const category_id = args.category_id as number;
+      await client.bulkUpdateArticlesCategory(args.portal_id as string, { ids, category_id }, acct(args));
+      return textResult(`Requested category ${category_id} for ${ids.length} article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.`);
+    }
+
+    case 'helpcenter_bulk_delete_articles': {
+      const ids = args.ids as number[];
+      await client.bulkDeleteArticles(args.portal_id as string, { ids }, acct(args));
+      return textResult(`Requested deletion of ${ids.length} article ID(s). Chatwoot silently skips IDs that are not in this portal; use helpcenter_list_articles to verify.`);
+    }
+
+    case 'helpcenter_remove_portal_locale': {
+      const result = await client.removePortalLocale(args.portal_id as string, {
+        locale: args.locale as string,
+      }, acct(args));
       return jsonResult(result);
     }
 

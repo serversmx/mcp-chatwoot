@@ -20,7 +20,7 @@ Disabled by default. These tools use the standard Application API token (`CHATWO
 |------|--------|-------------|
 | `enterprise_list_audit_logs` | GET | List audit log entries (paginated). Requires `audit_logs` feature enabled on the Chatwoot instance. Returns 403 if not enterprise or feature disabled. |
 
-Parameters: `page` (optional, default: 1), `account_id` (optional)
+Parameters: `page` (optional, default: 1), `q` (search by user name, username or email), `types` (array of auditable types, e.g. `["Inbox", "Team"]`), `since` / `until` (Unix timestamps in seconds), `sort` (`asc` or `desc`, default `desc`), `account_id` (optional)
 
 ### Reporting Events (Admin-only)
 

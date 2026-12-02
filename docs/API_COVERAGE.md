@@ -1,6 +1,8 @@
 # Chatwoot Application API — MCP Coverage
 
-Last updated: 2026-02-16
+Aligned with Chatwoot v4.20.3.
+
+Last updated: 2026-12-02
 
 ## Summary
 
@@ -10,6 +12,7 @@ Last updated: 2026-02-16
 | Tools (v0.3.0) | 59 |
 | Tools (v0.4.0) | 68 |
 | Tools (v0.5.0) | 81 |
+| Tools (v0.7.0) | 98 |
 | Resources covered | 21 |
 | Endpoints excluded | ~11 (see Exclusions) |
 
@@ -52,6 +55,8 @@ Last updated: 2026-02-16
 | `/conversations/meta` | GET | `get_conversation_counts` | OK |
 | `/conversations/filter` | POST | `filter_conversations` | v0.4 |
 | `/conversations/{id}/custom_attributes` | POST | `set_conversation_custom_attributes` | NEW v0.5 |
+| `/conversations/unread_counts` | GET | `get_conversation_unread_counts` | v0.7.0 |
+| `/conversations/{id}/destroy_custom_attributes` | POST | `delete_conversation_custom_attributes` | v0.7.0 |
 
 ### Messages
 
@@ -92,6 +97,7 @@ Last updated: 2026-02-16
 | `/inboxes` | GET | `list_inboxes` | OK |
 | `/inboxes/{id}` | GET | `get_inbox` | OK |
 | `/inboxes/{id}/agent_bot` | GET | `get_inbox_agent_bot` | NEW v0.5 |
+| `/inboxes/{id}/message_templates` | GET | `list_message_templates` | v0.7.0 |
 | `/inboxes` | POST | — | EXCLUDED |
 | `/inboxes/{id}` | PATCH | — | EXCLUDED |
 
@@ -185,6 +191,34 @@ Last updated: 2026-02-16
 |----------|--------|----------|--------|
 | `/profile` | GET | `get_profile` | v0.4 |
 
+### Companies
+
+| Endpoint | Method | MCP Tool | Status |
+|----------|--------|----------|--------|
+| `/companies` | GET | `list_companies` | v0.7.0 |
+| `/companies` | POST | `create_company` | v0.7.0 |
+| `/companies/search` | GET | `search_companies` | v0.7.0 |
+| `/companies/{id}` | GET | `get_company` | v0.7.0 |
+| `/companies/{id}` | PATCH | `update_company` | v0.7.0 |
+| `/companies/{id}` | DELETE | `delete_company` | v0.7.0 |
+| `/companies/{id}/destroy_custom_attributes` | POST | `delete_company_custom_attributes` | v0.7.0 |
+| `/companies/{id}/contacts` | GET | `list_company_contacts` | v0.7.0 |
+| `/companies/{id}/contacts` | POST | `add_company_contact` | v0.7.0 |
+| `/companies/{id}/contacts/search` | GET | `search_company_contacts` | v0.7.0 |
+| `/companies/{id}/contacts/{contact_id}` | DELETE | `remove_company_contact` | v0.7.0 |
+| `/companies/{id}/conversations` | GET | `list_company_conversations` | v0.7.0 |
+| `/companies/{id}/conversations/filter` | POST | `filter_company_conversations` | v0.7.0 |
+| `/companies/{id}/notes` | GET | `list_company_notes` | v0.7.0 |
+
+### Help Center (bulk and locale endpoints)
+
+| Endpoint | Method | MCP Tool | Status |
+|----------|--------|----------|--------|
+| `/portals/{slug}/articles/bulk_actions/update_status` | PATCH | `helpcenter_bulk_update_articles_status` | v0.7.0 |
+| `/portals/{slug}/articles/bulk_actions/update_category` | PATCH | `helpcenter_bulk_update_articles_category` | v0.7.0 |
+| `/portals/{slug}/articles/bulk_actions/delete_articles` | DELETE | `helpcenter_bulk_delete_articles` | v0.7.0 |
+| `/portals/{slug}/remove_locale` | DELETE | `helpcenter_remove_portal_locale` | v0.7.0 |
+
 ## Exclusions
 
 | Endpoint | Reason |
@@ -192,7 +226,6 @@ Last updated: 2026-02-16
 | Agents CRUD (POST/PATCH/DELETE) | Admin operation — risky for AI automation |
 | Inboxes CRUD (POST/PATCH) | Complex channel-specific config not suitable for MCP |
 | Agent Bots CRUD | Specialized feature, low demand |
-| Help Center / Portals | Separate content domain (roadmap) |
 | Account Users CRUD | Super-admin, security-sensitive |
 | Integration Hooks CRUD (POST/PATCH/DELETE) | Platform-level config modifications |
 | Contact Inboxes POST | Rarely needed, complex association |

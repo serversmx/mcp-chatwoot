@@ -73,14 +73,14 @@ export class ChatwootClient {
     if (this.http) {
       return this.http;
     }
-    throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set');
+    throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set. Call get_profile to list the accounts this token can access.');
   }
 
   /** Returns an axios instance scoped to API v2 for a specific account */
   private forAccountV2(accountId?: number): AxiosInstance {
     const id = accountId || this.defaultAccountId;
     if (!id) {
-      throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set');
+      throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set. Call get_profile to list the accounts this token can access.');
     }
     return axios.create({
       baseURL: `${this.baseUrl}/api/v2/accounts/${id}`,
@@ -165,6 +165,7 @@ export class ChatwootClient {
     team_id?: number;
     labels?: string[];
     page?: number;
+    sort_by?: string;
   } = {}, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
     const res = await http.get('/conversations', { params });
@@ -267,16 +268,22 @@ export class ChatwootClient {
       private?: boolean;
       content_type?: string;
       content_attributes?: Record<string, unknown>;
+      /** ID of the message being replied to (sent as content_attributes.in_reply_to) */
+      in_reply_to?: number;
     } = {},
     accountId?: number,
   ): Promise<unknown> {
     const http = this.forAccount(accountId);
+    const contentAttributes =
+      options.in_reply_to !== undefined
+        ? { ...options.content_attributes, in_reply_to: options.in_reply_to }
+        : options.content_attributes;
     const res = await http.post(`/conversations/${conversationId}/messages`, {
       content,
       message_type: options.message_type || 'outgoing',
       private: options.private || false,
       content_type: options.content_type || 'text',
-      content_attributes: options.content_attributes,
+      content_attributes: contentAttributes,
     });
     return res.data;
   }
@@ -625,9 +632,18 @@ export class ChatwootClient {
 
   // ─── Conversations (filter) ─────────────────────────────
 
-  async filterConversations(filters: Array<Record<string, unknown>>, page = 1, accountId?: number): Promise<unknown> {
+  async filterConversations(
+    filters: Array<Record<string, unknown>>,
+    page = 1,
+    accountId?: number,
+    options: { sort_by?: string } = {},
+  ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.post('/conversations/filter', { payload: filters, page });
+    const res = await http.post('/conversations/filter', {
+      payload: filters,
+      page,
+      ...(options.sort_by ? { sort_by: options.sort_by } : {}),
+    });
     return res.data;
   }
 
@@ -823,9 +839,13 @@ export class ChatwootClient {
 
   // ─── Enterprise: Audit Logs ─────────────────────────────
 
-  async listAuditLogs(page = 1, accountId?: number): Promise<unknown> {
+  async listAuditLogs(
+    page = 1,
+    accountId?: number,
+    options: { q?: string; types?: string[]; since?: number; until?: number; sort?: 'asc' | 'desc' } = {},
+  ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get('/audit_logs', { params: { page } });
+    const res = await http.get('/audit_logs', { params: { page, ...options } });
     return res.data;
   }
 
@@ -1054,6 +1074,205 @@ export class ChatwootClient {
   async deleteCategory(portalId: string, categoryId: number, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
     const res = await http.delete(`/portals/${portalId}/categories/${categoryId}`);
+    return res.data;
+  }
+
+  // ─── Inbox: WhatsApp message templates ──────────────────
+
+  async listMessageTemplates(inboxId: number, name?: string, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get(`/inboxes/${inboxId}/message_templates`, {
+      params: name ? { name } : undefined,
+    });
+    return res.data;
+  }
+
+  // ─── Conversations: unread counts & custom attributes ───
+
+  async getConversationUnreadCounts(accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get('/conversations/unread_counts');
+    return res.data;
+  }
+
+  async deleteConversationCustomAttributes(
+    conversationId: number,
+    customAttributes: string[],
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.post(`/conversations/${conversationId}/destroy_custom_attributes`, {
+      custom_attributes: customAttributes,
+    });
+    return res.data;
+  }
+
+  // ─── Companies (CRM) ────────────────────────────────────
+
+  async listCompanies(
+    params: { page?: number; sort?: string } = {},
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get('/companies', { params });
+    return res.data;
+  }
+
+  async searchCompanies(
+    query: string,
+    params: { page?: number; sort?: string } = {},
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get('/companies/search', { params: { q: query, ...params } });
+    return res.data;
+  }
+
+  async getCompany(companyId: number, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get(`/companies/${companyId}`);
+    return res.data;
+  }
+
+  async createCompany(data: {
+    name: string;
+    domain?: string;
+    description?: string;
+    additional_attributes?: Record<string, unknown>;
+    custom_attributes?: Record<string, unknown>;
+  }, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.post('/companies', { company: data });
+    return res.data;
+  }
+
+  async updateCompany(companyId: number, data: {
+    name?: string;
+    domain?: string;
+    description?: string;
+    additional_attributes?: Record<string, unknown>;
+    custom_attributes?: Record<string, unknown>;
+  }, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.patch(`/companies/${companyId}`, { company: data });
+    return res.data;
+  }
+
+  async deleteCompany(companyId: number, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.delete(`/companies/${companyId}`);
+  }
+
+  async deleteCompanyCustomAttributes(
+    companyId: number,
+    customAttributes: string[],
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.post(`/companies/${companyId}/destroy_custom_attributes`, {
+      custom_attributes: customAttributes,
+    });
+    return res.data;
+  }
+
+  async listCompanyContacts(
+    companyId: number,
+    params: { q?: string; page?: number } = {},
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get(`/companies/${companyId}/contacts`, { params });
+    return res.data;
+  }
+
+  async searchCompanyContactCandidates(
+    companyId: number,
+    query: string,
+    page?: number,
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get(`/companies/${companyId}/contacts/search`, {
+      params: { q: query, ...(page !== undefined ? { page } : {}) },
+    });
+    return res.data;
+  }
+
+  async addCompanyContact(companyId: number, contactId: number, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.post(`/companies/${companyId}/contacts`, { contact_id: contactId });
+    return res.data;
+  }
+
+  async removeCompanyContact(companyId: number, contactId: number, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.delete(`/companies/${companyId}/contacts/${contactId}`);
+  }
+
+  async listCompanyConversations(
+    companyId: number,
+    params: { sort_by?: string; page?: number } = {},
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get(`/companies/${companyId}/conversations`, { params });
+    return res.data;
+  }
+
+  async filterCompanyConversations(
+    companyId: number,
+    filters: Array<Record<string, unknown>>,
+    options: { page?: number; sort_by?: string } = {},
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.post(`/companies/${companyId}/conversations/filter`, {
+      payload: filters,
+      page: options.page ?? 1,
+      ...(options.sort_by ? { sort_by: options.sort_by } : {}),
+    });
+    return res.data;
+  }
+
+  async listCompanyNotes(
+    companyId: number,
+    params: { q?: string; page?: number } = {},
+    accountId?: number,
+  ): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    const res = await http.get(`/companies/${companyId}/notes`, { params });
+    return res.data;
+  }
+
+  async bulkUpdateArticlesStatus(portalId: string, data: {
+    ids: number[];
+    status: 'draft' | 'published' | 'archived';
+  }, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.patch(`/portals/${portalId}/articles/bulk_actions/update_status`, data);
+  }
+
+  async bulkUpdateArticlesCategory(portalId: string, data: {
+    ids: number[];
+    category_id: number;
+  }, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.patch(`/portals/${portalId}/articles/bulk_actions/update_category`, data);
+  }
+
+  async bulkDeleteArticles(portalId: string, data: {
+    ids: number[];
+  }, accountId?: number): Promise<void> {
+    const http = this.forAccount(accountId);
+    await http.delete(`/portals/${portalId}/articles/bulk_actions/delete_articles`, { data });
+  }
+
+  async removePortalLocale(portalId: string, data: {
+    locale: string;
+  }, accountId?: number): Promise<unknown> {
+    const http = this.forAccount(accountId);
+    // Sent as a query param, matching Chatwoot's own dashboard client.
+    const res = await http.delete(`/portals/${portalId}/remove_locale`, { params: data });
     return res.data;
   }
 }

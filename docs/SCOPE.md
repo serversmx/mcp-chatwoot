@@ -1,56 +1,55 @@
-# mcp-chatwoot — Scope (v0.6.0)
+# mcp-chatwoot — Scope (Unreleased (post v0.6.1))
 
 ## What This Project Covers
 
-### API Coverage (5 Buckets, 133 Tools)
+### API Coverage (5 Buckets, 154 Tools)
 
 | Bucket | Tools | Enable Flag | Auth | Safe Mode |
 |--------|------:|-------------|------|-----------|
-| **Core** | 81 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (14 blocked) |
+| **Core** | 98 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
 | **Public** | 12 | `MCP_ENABLE_PUBLIC_API=true` | `inbox_identifier` (no token) | N/A |
 | **Platform** | 17 | `MCP_ENABLE_PLATFORM_API=true` | `CHATWOOT_PLATFORM_API_TOKEN` | `MCP_PLATFORM_SAFE_MODE` (11 blocked) |
 | **Enterprise** | 8 | `MCP_ENABLE_ENTERPRISE=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
-| **Help Center** | 15 | `MCP_ENABLE_HELP_CENTER=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
+| **Help Center** | 19 | `MCP_ENABLE_HELP_CENTER=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (5 blocked) |
 
 ### Transport
 - **STDIO** — For Claude Desktop, Claude Code, and other MCP-compatible clients
 - **HTTP/SSE** — Streamable HTTP transport for remote access and multi-client scenarios
 
 ### Capabilities
-- 133 MCP tools across 5 API buckets
+- 154 MCP tools across 5 API buckets
 - Multi-account support (optional `account_id` on every Application API tool)
 - Dual safe mode: Application (`MCP_SAFE_MODE`) + Platform (`MCP_PLATFORM_SAFE_MODE`)
 - Session management for HTTP mode with automatic cleanup
 
 ## Bucket Details
 
-### Core (81 tools — 21 categories)
+### Core (98 tools — 19 categories)
 
 | # | Category | Tools | Read | Write | Delete |
 |---|----------|-------|------|-------|--------|
 | 1 | Health | 1 | 1 | — | — |
-| 2 | Contacts | 10 | 5 | 3 | 2 |
+| 2 | Contacts (incl. contactable inboxes) | 10 | 6 | 2 | 2 |
 | 3 | Contact Labels | 2 | 1 | 1 | — |
-| 4 | Conversations | 11 | 4 | 6 | — |
+| 4 | Conversations (incl. custom attrs) | 13 | 5 | 7 | 1 |
 | 5 | Messages | 3 | 1 | 1 | 1 |
 | 6 | Agents | 2 | 2 | — | — |
 | 7 | Teams | 9 | 3 | 4 | 2 |
-| 8 | Inboxes | 3 | 3 | — | — |
+| 8 | Inboxes (incl. agent bot, message templates) | 4 | 4 | — | — |
 | 9 | Inbox Members | 4 | 1 | 2 | 1 |
 | 10 | Labels | 4 | 1 | 2 | 1 |
 | 11 | Canned Responses | 4 | 1 | 2 | 1 |
 | 12 | Reports (v2) | 7 | 7 | — | — |
-| 13 | Webhooks | 4 | 1 | 2 | 1 |
+| 13 | Webhooks | 4 | 1 | — | 3 |
 | 14 | Custom Attributes | 5 | 2 | 2 | 1 |
 | 15 | Automation Rules | 5 | 2 | 2 | 1 |
 | 16 | Custom Filters | 5 | 2 | 2 | 1 |
 | 17 | Integrations | 1 | 1 | — | — |
 | 18 | Profile | 1 | 1 | — | — |
-| 19 | Conversation Custom Attrs | 1 | — | 1 | — |
-| 20 | Inbox Agent Bot | 1 | 1 | — | — |
-| 21 | Contactable Inboxes | 1 | 1 | — | — |
+| 19 | Companies | 14 | 8 | 3 | 3 |
 
-**Totals**: 81 tools (40 read, 27 write, 14 delete/destructive)
+**Totals**: 98 tools (50 read, 30 write, 18 delete/destructive)
+Notes: `filter_*` (POST) is counted as write; the delete column matches the `MCP_SAFE_MODE` core list (includes `merge_contacts`, `create_webhook`, `update_webhook`).
 
 ### Public (12 tools)
 Widget/client-facing API. Auth via `inbox_identifier` + `contact_identifier`.
@@ -80,27 +79,27 @@ Admin and Enterprise-only endpoints.
 | Reporting Events | `enterprise_get_account_reporting_events`, `enterprise_get_conversation_reporting_events` |
 | Account Agent Bots | `enterprise_list_agent_bots`, `enterprise_get_agent_bot`, `enterprise_create_agent_bot`, `enterprise_update_agent_bot`, `enterprise_delete_agent_bot` |
 
-### Help Center (15 tools)
+### Help Center (19 tools)
 Knowledge base management.
 
 | Category | Tools |
 |----------|-------|
-| Portals | `helpcenter_list_portals`, `helpcenter_create_portal`, `helpcenter_get_portal`, `helpcenter_update_portal`, `helpcenter_delete_portal` |
-| Articles | `helpcenter_list_articles`, `helpcenter_create_article`, `helpcenter_get_article`, `helpcenter_update_article`, `helpcenter_delete_article` |
+| Portals | `helpcenter_list_portals`, `helpcenter_create_portal`, `helpcenter_get_portal`, `helpcenter_update_portal`, `helpcenter_delete_portal`, `helpcenter_remove_portal_locale` |
+| Articles | `helpcenter_list_articles`, `helpcenter_create_article`, `helpcenter_get_article`, `helpcenter_update_article`, `helpcenter_delete_article`, `helpcenter_bulk_update_articles_status`, `helpcenter_bulk_update_articles_category`, `helpcenter_bulk_delete_articles` |
 | Categories | `helpcenter_list_categories`, `helpcenter_create_category`, `helpcenter_get_category`, `helpcenter_update_category`, `helpcenter_delete_category` |
 
 ## Safe Mode — Blocked Tools
 
-### MCP_SAFE_MODE=true (20 tools)
+### MCP_SAFE_MODE=true (26 tools)
 
-**Core (14)**:
-`delete_contact`, `delete_message`, `delete_team`, `delete_label`, `delete_canned_response`, `delete_webhook`, `delete_custom_attribute`, `delete_automation_rule`, `delete_custom_filter`, `remove_inbox_agents`, `remove_team_members`, `merge_contacts`, `create_webhook`, `update_webhook`
+**Core (18)**:
+`delete_contact`, `delete_message`, `delete_team`, `delete_label`, `delete_canned_response`, `delete_webhook`, `delete_custom_attribute`, `delete_automation_rule`, `delete_custom_filter`, `remove_inbox_agents`, `remove_team_members`, `merge_contacts`, `create_webhook`, `update_webhook`, `delete_conversation_custom_attributes`, `delete_company`, `delete_company_custom_attributes`, `remove_company_contact`
 
 **Enterprise (3)**:
 `enterprise_create_agent_bot`, `enterprise_update_agent_bot`, `enterprise_delete_agent_bot`
 
-**Help Center (3)**:
-`helpcenter_delete_portal`, `helpcenter_delete_article`, `helpcenter_delete_category`
+**Help Center (5)**:
+`helpcenter_delete_portal`, `helpcenter_delete_article`, `helpcenter_delete_category`, `helpcenter_bulk_delete_articles`, `helpcenter_remove_portal_locale` (also deletes every article and category in that locale)
 
 ### MCP_PLATFORM_SAFE_MODE=true (11 tools, default ON)
 
@@ -111,7 +110,6 @@ Knowledge base management.
 ### Not Supported
 - **File attachments** — Messages with binary attachments require multipart upload, not practical for MCP
 - **Real-time events** — Chatwoot WebSocket events are not exposed; use webhooks instead
-- **Bulk operations** — No batch endpoints exist in Chatwoot's API
 
 ### Excluded Application API Endpoints
 

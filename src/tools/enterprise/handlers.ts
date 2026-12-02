@@ -63,7 +63,13 @@ async function dispatchEnterprise(
   switch (toolName) {
     // ─── Audit Logs ──────────────────────────────────
     case 'enterprise_list_audit_logs': {
-      const result = await client.listAuditLogs(args.page as number | undefined, acct(args));
+      const result = await client.listAuditLogs(args.page as number | undefined, acct(args), {
+        q: args.q as string | undefined,
+        types: args.types as string[] | undefined,
+        since: args.since as number | undefined,
+        until: args.until as number | undefined,
+        sort: args.sort as 'asc' | 'desc' | undefined,
+      });
       return jsonResult(result);
     }
 

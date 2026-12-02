@@ -4,7 +4,7 @@ const accountIdProperty = {
   account_id: {
     type: 'number',
     description:
-      'Chatwoot account ID. If omitted, uses default from CHATWOOT_ACCOUNT_ID env var.',
+      'Chatwoot account ID. If omitted, uses CHATWOOT_ACCOUNT_ID; required when that env var is not set (multi-account mode). Call get_profile to list the accounts this token can access.',
   },
 };
 
@@ -279,6 +279,64 @@ export const helpCenterTools: Tool[] = [
         ...accountIdProperty,
       },
       required: ['portal_id', 'category_id'],
+    },
+  },
+  {
+    name: 'helpcenter_bulk_update_articles_status',
+    description:
+      'Update the status of multiple articles in a Help Center portal. IDs not in the portal are skipped silently; fails only if none match.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        ...portalIdProperty,
+        ids: { type: 'array', items: { type: 'integer' }, minItems: 1, description: 'Article IDs' },
+        status: { type: 'string', description: 'Target article status', enum: ['draft', 'published', 'archived'] },
+        ...accountIdProperty,
+      },
+      required: ['portal_id', 'ids', 'status'],
+    },
+  },
+  {
+    name: 'helpcenter_bulk_update_articles_category',
+    description:
+      'Move multiple articles to a category of the same Help Center portal. IDs not in the portal are skipped silently; fails only if none match or the category is not in the portal.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        ...portalIdProperty,
+        ids: { type: 'array', items: { type: 'integer' }, minItems: 1, description: 'Article IDs' },
+        category_id: { type: 'integer', description: 'Target category ID in the portal' },
+        ...accountIdProperty,
+      },
+      required: ['portal_id', 'ids', 'category_id'],
+    },
+  },
+  {
+    name: 'helpcenter_bulk_delete_articles',
+    description:
+      'Permanently delete multiple articles from a Help Center portal. IDs not in the portal are skipped silently. DESTRUCTIVE.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        ...portalIdProperty,
+        ids: { type: 'array', items: { type: 'integer' }, minItems: 1, description: 'Article IDs' },
+        ...accountIdProperty,
+      },
+      required: ['portal_id', 'ids'],
+    },
+  },
+  {
+    name: 'helpcenter_remove_portal_locale',
+    description:
+      'Remove a non-default locale from a Help Center portal. This ALSO PERMANENTLY DELETES every article and category written in that locale. The default locale cannot be removed. DESTRUCTIVE.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        ...portalIdProperty,
+        locale: { type: 'string', description: 'Locale to remove (must not be the default locale)' },
+        ...accountIdProperty,
+      },
+      required: ['portal_id', 'locale'],
     },
   },
 ];
