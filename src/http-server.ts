@@ -12,6 +12,7 @@ import { ChatwootPublicClient } from './api/public-client.js';
 import { ChatwootPlatformClient } from './api/platform-client.js';
 import { getChatwootConfig, getPlatformConfig, getBucketConfig, getServerConfig } from './utils/config.js';
 import { logger } from './utils/logger.js';
+import { SERVER_VERSION } from './utils/version.js';
 import { tools as coreTools } from './tools/definitions.js';
 import { handleToolCall } from './tools/handlers.js';
 import { publicTools } from './tools/public/definitions.js';
@@ -143,7 +144,7 @@ export async function startHttpServer(): Promise<void> {
     res.json({
       status: 'ok',
       server: 'mcp-chatwoot',
-      version: '0.6.0',
+      version: SERVER_VERSION,
       activeSessions: sessions.size,
       tools: allTools.length,
     });
@@ -160,7 +161,7 @@ export async function startHttpServer(): Promise<void> {
       });
 
       const server = new Server(
-        { name: 'mcp-chatwoot', version: '0.6.0' },
+        { name: 'mcp-chatwoot', version: SERVER_VERSION },
         { capabilities: { tools: {} } },
       );
 

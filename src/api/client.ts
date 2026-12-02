@@ -2,6 +2,24 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import { ChatwootConfig } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
 
+function attachErrorInterceptor(instance: AxiosInstance): void {
+  instance.interceptors.response.use(
+    (response) => response,
+    (error: AxiosError) => {
+      const status = error.response?.status;
+      const data = error.response?.data as Record<string, unknown> | undefined;
+      const message = (data?.message as string) || (data?.error as string) || error.message;
+
+      logger.error(`Chatwoot API error: ${status} ${message}`, {
+        url: error.config?.url,
+        method: error.config?.method,
+      });
+
+      throw new ChatwootApiError(status || 500, message, data);
+    },
+  );
+}
+
 export class ChatwootClient {
   private http: AxiosInstance | null;
   private baseUrl: string;
@@ -23,21 +41,7 @@ export class ChatwootClient {
         timeout: 30000,
       });
 
-      this.http.interceptors.response.use(
-        (response) => response,
-        (error: AxiosError) => {
-          const status = error.response?.status;
-          const data = error.response?.data as Record<string, unknown> | undefined;
-          const message = (data?.message as string) || (data?.error as string) || error.message;
-
-          logger.error(`Chatwoot API error: ${status} ${message}`, {
-            url: error.config?.url,
-            method: error.config?.method,
-          });
-
-          throw new ChatwootApiError(status || 500, message, data);
-        },
-      );
+      attachErrorInterceptor(this.http);
     } else {
       this.http = null;
     }
@@ -53,21 +57,7 @@ export class ChatwootClient {
       timeout: 30000,
     });
 
-    instance.interceptors.response.use(
-      (response) => response,
-      (error: AxiosError) => {
-        const status = error.response?.status;
-        const data = error.response?.data as Record<string, unknown> | undefined;
-        const message = (data?.message as string) || (data?.error as string) || error.message;
-
-        logger.error(`Chatwoot API error: ${status} ${message}`, {
-          url: error.config?.url,
-          method: error.config?.method,
-        });
-
-        throw new ChatwootApiError(status || 500, message, data);
-      },
-    );
+    attachErrorInterceptor(instance);
 
     return instance;
   }
@@ -254,7 +244,10 @@ export class ChatwootClient {
     accountId?: number,
   ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.patch(`/conversations/${conversationId}`, { priority });
+    // Chatwoot rejects 'none'; clearing the priority requires null.
+    const res = await http.patch(`/conversations/${conversationId}`, {
+      priority: priority === 'none' ? null : priority,
+    });
     return res.data;
   }
 
@@ -353,7 +346,8 @@ export class ChatwootClient {
   async getConversationCounts(status?: string, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
     const params = status ? { status } : {};
-    const res = await http.get('/conversations/counts', { params });
+    // Chatwoot exposes counts at /conversations/meta (there is no /conversations/counts route).
+    const res = await http.get('/conversations/meta', { params });
     return res.data;
   }
 
@@ -812,8 +806,17 @@ export class ChatwootClient {
 
   // ─── Profile ─────────────────────────────────────────────
 
-  async getProfile(accountId?: number): Promise<unknown> {
-    const http = this.forAccount(accountId);
+  /** Profile is a root-level endpoint (/api/v1/profile), not account-scoped. */
+  async getProfile(_accountId?: number): Promise<unknown> {
+    const http = axios.create({
+      baseURL: `${this.baseUrl}/api/v1`,
+      headers: {
+        'api_access_token': this.apiToken,
+        'Content-Type': 'application/json',
+      },
+      timeout: 30000,
+    });
+    attachErrorInterceptor(http);
     const res = await http.get('/profile');
     return res.data;
   }

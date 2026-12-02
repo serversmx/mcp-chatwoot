@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import nock from 'nock';
-import { ChatwootClient } from '../../src/api/client.js';
+import { ChatwootClient, ChatwootApiError } from '../../src/api/client.js';
 
 const BASE_URL = 'https://test.chatwoot.com';
 const ACCOUNT_ID = 1;
@@ -23,6 +23,34 @@ describe('ChatwootClient', () => {
 
   afterEach(() => {
     nock.cleanAll();
+  });
+
+  // ─── Profile ─────────────────────────────────────────
+
+  describe('getProfile', () => {
+    it('hits root-level /api/v1/profile', async () => {
+      nock(BASE_URL, { reqheaders: { api_access_token: API_TOKEN } })
+        .get('/api/v1/profile')
+        .reply(200, { id: 1, email: 'agent@example.com' });
+      const result = await client.getProfile();
+      expect(result).toEqual({ id: 1, email: 'agent@example.com' });
+    });
+
+    it('works without a default account id', async () => {
+      const multi = new ChatwootClient({ baseUrl: BASE_URL, apiToken: API_TOKEN });
+      nock(BASE_URL).get('/api/v1/profile').reply(200, { id: 2 });
+      expect(await multi.getProfile()).toEqual({ id: 2 });
+    });
+
+    it('maps 401 to ChatwootApiError', async () => {
+      nock(BASE_URL).get('/api/v1/profile').reply(401, { error: 'Invalid token' });
+      await expect(client.getProfile()).rejects.toMatchObject({
+        statusCode: 401,
+        message: 'Invalid token',
+      });
+      nock(BASE_URL).get('/api/v1/profile').reply(401, { error: 'Invalid token' });
+      await expect(client.getProfile()).rejects.toBeInstanceOf(ChatwootApiError);
+    });
   });
 
   // ─── Health ──────────────────────────────────────────
@@ -113,12 +141,30 @@ describe('ChatwootClient', () => {
     });
   });
 
+  describe('toggleConversationPriority', () => {
+    it('should send the priority as-is', async () => {
+      scope.patch('/conversations/7', { priority: 'high' }).reply(200, { id: 7 });
+      expect(await client.toggleConversationPriority(7, 'high')).toEqual({ id: 7 });
+    });
+
+    it("should send null when priority is 'none'", async () => {
+      scope.patch('/conversations/7', { priority: null }).reply(200, { id: 7 });
+      expect(await client.toggleConversationPriority(7, 'none')).toEqual({ id: 7 });
+    });
+  });
+
   describe('getConversationCounts', () => {
-    it('should call GET /conversations/counts', async () => {
-      const mockData = { data: { meta: { all_count: 10 } } };
-      scope.get('/conversations/counts').reply(200, mockData);
+    it('should call GET /conversations/meta', async () => {
+      const mockData = { meta: { mine_count: 1, assigned_count: 4, unassigned_count: 6, all_count: 10 } };
+      scope.get('/conversations/meta').reply(200, mockData);
       const result = await client.getConversationCounts();
       expect(result).toEqual(mockData);
+    });
+
+    it('should forward the status filter', async () => {
+      scope.get('/conversations/meta').query({ status: 'pending' }).reply(200, { meta: { all_count: 2 } });
+      const result = await client.getConversationCounts('pending');
+      expect(result).toEqual({ meta: { all_count: 2 } });
     });
   });
 
@@ -553,9 +599,9 @@ describe('ChatwootClient', () => {
   // ─── Profile ──────────────────────────────────────
 
   describe('getProfile', () => {
-    it('should call GET /profile', async () => {
+    it('should call GET /api/v1/profile (root-level)', async () => {
       const mockData = { id: 1, name: 'Admin', email: 'admin@test.com' };
-      scope.get('/profile').reply(200, mockData);
+      nock(BASE_URL).get('/api/v1/profile').reply(200, mockData);
       const result = await client.getProfile();
       expect(result).toEqual(mockData);
     });

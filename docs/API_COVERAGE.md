@@ -49,7 +49,7 @@ Last updated: 2026-02-16
 | `/conversations/{id}/labels` | POST | `add_labels_to_conversation` | OK |
 | `/conversations/{id}/labels` | GET | `get_conversation_labels` | OK |
 | `/conversations/{id}` | PATCH | `set_conversation_priority` | OK |
-| `/conversations/counts` | GET | `get_conversation_counts` | OK |
+| `/conversations/meta` | GET | `get_conversation_counts` | OK |
 | `/conversations/filter` | POST | `filter_conversations` | v0.4 |
 | `/conversations/{id}/custom_attributes` | POST | `set_conversation_custom_attributes` | NEW v0.5 |
 

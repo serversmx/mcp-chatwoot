@@ -34,6 +34,35 @@ describe('Tool Handlers', () => {
     expect(result.isError).toBeFalsy();
   });
 
+  it('search_contacts strips provider_config secrets but keeps normal fields', async () => {
+    scope.get('/contacts/search').query(true).reply(200, {
+      payload: [{
+        id: 1,
+        name: 'Jane Doe',
+        contact_inboxes: [{
+          inbox: {
+            id: 5,
+            name: 'WhatsApp Support',
+            provider_config: {
+              api_key: 'wa-secret-key',
+              webhook_verify_token: 'verify-secret',
+              phone_number_id: '111',
+              business_account_id: '222',
+            },
+          },
+        }],
+      }],
+    });
+    const result = await handleToolCall(client, 'search_contacts', { query: 'jane' });
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toContain('Jane Doe');
+    expect(text).toContain('WhatsApp Support');
+    expect(text).not.toContain('provider_config');
+    expect(text).not.toContain('api_key');
+    expect(text).not.toContain('wa-secret-key');
+    expect(text).not.toContain('verify-secret');
+  });
+
   it('list_contacts returns jsonResult', async () => {
     scope.get('/contacts').query(true).reply(200, { payload: [{ id: 1 }] });
     const result = await handleToolCall(client, 'list_contacts', {});
@@ -147,7 +176,7 @@ describe('Tool Handlers', () => {
   });
 
   it('get_profile returns jsonResult', async () => {
-    scope.get('/profile').reply(200, { id: 1, name: 'Admin' });
+    nock(BASE_URL).get('/api/v1/profile').reply(200, { id: 1, name: 'Admin' });
     const result = await handleToolCall(client, 'get_profile', {});
     expect(result.isError).toBeFalsy();
     const parsed = JSON.parse((result.content[0] as { text: string }).text);
