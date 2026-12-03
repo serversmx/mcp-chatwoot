@@ -49,7 +49,7 @@ export async function handleHelpCenterToolCall(
       );
     }
 
-    logger.debug(`Help Center tool call: ${toolName}`, args);
+    logger.debug(`Help Center tool call: ${toolName}`);
     return await dispatchHelpCenter(client, toolName, args);
   } catch (error) {
     logger.error(`Help Center tool error: ${toolName}`, error);

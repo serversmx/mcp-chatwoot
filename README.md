@@ -206,7 +206,7 @@ claude mcp add --transport http chatwoot https://your-host/mcp \
   --header "Authorization: Bearer your_secret"
 ```
 
-> ⚠️ Always set `AUTH_TOKEN` in HTTP mode. Without it, the `/mcp` endpoint accepts requests without authentication. `GET /health` is always public.
+> ⚠️ `AUTH_TOKEN` is **required** in HTTP mode: the server refuses to start without it. To run without authentication anyway (not recommended, for example behind a proxy that authenticates), set `MCP_HTTP_ALLOW_NO_AUTH=true` explicitly; a warning is logged. `GET /health` is always public. To let claude.ai or ChatGPT in with OAuth, see [OAuth listener](#oauth-listener-claudeai--chatgpt).
 
 > **Note**: `CHATWOOT_ACCOUNT_ID` is optional. When omitted, each tool call requires `account_id` as a parameter, enabling multi-account usage from a single instance (see [Multi-Account Support](#multi-account-support)).
 
@@ -241,7 +241,9 @@ claude mcp add --transport http chatwoot https://your-host/mcp \
 | `CHATWOOT_API_TOKEN` | Yes | — | Application API access token |
 | `MCP_MODE` | No | `stdio` | Transport mode: `stdio` or `http` |
 | `PORT` | No | `3000` | HTTP server port |
-| `AUTH_TOKEN` | No | — | Bearer token for HTTP mode |
+| `AUTH_TOKEN` | Yes (HTTP mode) | — | Bearer token for the HTTP listener. HTTP mode refuses to start without it unless `MCP_HTTP_ALLOW_NO_AUTH=true` |
+| `MCP_HTTP_ALLOW_NO_AUTH` | No | `false` | `true` allows HTTP mode without `AUTH_TOKEN` (open endpoint, not recommended) |
+| `OAUTH_*` | No | — | Optional OAuth listener for claude.ai / ChatGPT, see [OAuth listener](#oauth-listener-claudeai--chatgpt) |
 | `LOG_LEVEL` | No | `info` | Log level: `debug`, `info`, `warn`, `error` |
 | `MCP_SAFE_MODE` | No | `false` | Block destructive Application API operations |
 | `MCP_ENABLE_PUBLIC_API` | No | `false` | Enable Public/Client API tools (12) |
@@ -251,6 +253,82 @@ claude mcp add --transport http chatwoot https://your-host/mcp \
 | `MCP_ENABLE_ENTERPRISE` | No | `false` | Enable Enterprise/Niche tools (8) |
 | `MCP_ENABLE_HELP_CENTER` | No | `false` | Enable Help Center tools (19) |
 | `MCP_DEFAULT_VERBOSE` | No | `false` | Make list tools return the full Chatwoot object unless a call passes `verbose: false` |
+
+## OAuth listener (claude.ai / ChatGPT)
+
+HTTP mode can run a **second listener** in the same process so that claude.ai and ChatGPT can use the server with your identity provider's user (OAuth 2.1 access tokens, JWT, for example issued by Logto). It is **closed by default**: if no `OAUTH_*` variable is set, the listener does not exist.
+
+| Listener | Port | Accepts | Never accepts |
+|----------|------|---------|---------------|
+| Fixed key (existing) | `PORT` (3000) | `AUTH_TOKEN` bearer | JWTs |
+| OAuth (optional) | `OAUTH_PORT` | JWT access tokens | `AUTH_TOKEN` |
+
+There is no fallback between them. If any `OAUTH_*` variable is set and any required one is missing or invalid, the process **refuses to start**, and it validates everything before opening any port.
+
+```dotenv
+OAUTH_ISSUER=https://auth.example.com/oidc
+OAUTH_JWKS_URL=https://auth.example.com/oidc/jwks
+OAUTH_RESOURCE=https://mcp.example.com/mcp
+OAUTH_SCOPE=mcp:access
+OAUTH_ALLOWED_SUBJECTS=your-user-id
+OAUTH_ALLOWED_CLIENT_IDS=your-oauth-client-id
+OAUTH_ALLOWED_ACCOUNTS=1
+OAUTH_ALLOWED_TOOLS=get_conversation,list_conversations,send_message
+OAUTH_PORT=3001
+# Optional
+OAUTH_JWT_ALGORITHMS=ES384        # ES256, ES384 (default) or RS256
+OAUTH_MESSAGE_MODE=private_only   # private_only (default) or outgoing
+```
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `OAUTH_ISSUER` | Yes | Exact `iss` of the tokens. `https`, no credentials, query or fragment. |
+| `OAUTH_RESOURCE` | Yes | Exact `aud` of the tokens: an `https` URL whose path is exactly `/mcp`. |
+| `OAUTH_SCOPE` | Yes | One scope token that must be in the `scope` claim (for example `mcp:access`). |
+| `OAUTH_JWKS_URL` | Yes | Signing keys. Either `https` on the same origin as the issuer, or `http` to a single-label internal host name (no dots, for example `http://idp-internal:3001/oidc/jwks`). Redirects are never followed; 10 s deadline, 64 KiB maximum. |
+| `OAUTH_ALLOWED_SUBJECTS` | Yes | Comma list of allowed `sub` values. |
+| `OAUTH_ALLOWED_CLIENT_IDS` | Yes | Comma list of allowed `client_id` / `azp` values. |
+| `OAUTH_ALLOWED_TOOLS` | Yes | Comma list of the tools this listener may expose. Checked at startup against the tools that are really registered (enabled buckets); an unknown name aborts startup. `public_*`, `platform_*` and `create_conversation` are refused even if listed: the account allowlist and the message mode cannot be enforced on them. With `OAUTH_MESSAGE_MODE=private_only` every write tool other than `send_message` is refused too (status changes, assignment or labels can reach customers indirectly through CSAT surveys or automation rules). |
+| `OAUTH_ALLOWED_ACCOUNTS` | Yes | Comma list of Chatwoot account IDs (positive integers) reachable through this listener. |
+| `OAUTH_PORT` | Yes | Port of the OAuth listener (1-65535, different from `PORT`). |
+| `OAUTH_JWT_ALGORITHMS` | No | Allowed signing algorithms: `ES256`, `ES384` (default), `RS256`. |
+| `OAUTH_MESSAGE_MODE` | No | Applies to `send_message` on this listener only. `private_only` (default) accepts only private notes; `outgoing` accepts replies to the customer and private notes. `message_type: incoming` is always rejected. |
+
+Lists are explicit: empty items and `*` are rejected. Blank values count as unset, and unknown `OAUTH_*` names abort startup so a typo cannot silently weaken the setup.
+
+### Tool profiles
+
+The tool set is pure configuration; the server ships no presets. The effective set of a listener is `enabled buckets ∩ OAUTH_ALLOWED_TOOLS`, applied to `tools/list` and to `tools/call`, and `MCP_SAFE_MODE` still applies on top. Two example profiles (they contain no `delete_*`, merge, contact writes, custom attributes, `create_conversation`, webhooks, configuration, `public_*`, `platform_*`, `enterprise_*` or `helpcenter_*` tools):
+
+**Profile (a), read-only plus private notes** (`OAUTH_MESSAGE_MODE=private_only`):
+
+```dotenv
+OAUTH_ALLOWED_TOOLS=chatwoot_health,get_profile,get_guide,count_conversations,list_conversations,get_conversation,filter_conversations,get_conversation_counts,get_conversation_labels,get_conversation_unread_counts,list_messages,list_contacts,get_contact,search_contacts,filter_contacts,get_contact_conversations,get_contact_labels,list_inboxes,get_inbox,list_agents,get_agent,list_teams,get_team,get_team_members,list_labels,list_canned_responses,get_report_summary,get_account_report,get_conversation_statistics,get_conversation_metrics,get_first_response_time_report,get_inbox_label_matrix_report,get_outgoing_messages_report,send_message
+OAUTH_MESSAGE_MODE=private_only
+```
+
+**Profile (b), daily use**: profile (a) plus status, assignment, labels and priority changes, and replies to customers (`OAUTH_MESSAGE_MODE=outgoing`):
+
+```dotenv
+OAUTH_ALLOWED_TOOLS=chatwoot_health,get_profile,get_guide,count_conversations,list_conversations,get_conversation,filter_conversations,get_conversation_counts,get_conversation_labels,get_conversation_unread_counts,list_messages,list_contacts,get_contact,search_contacts,filter_contacts,get_contact_conversations,get_contact_labels,list_inboxes,get_inbox,list_agents,get_agent,list_teams,get_team,get_team_members,list_labels,list_canned_responses,get_report_summary,get_account_report,get_conversation_statistics,get_conversation_metrics,get_first_response_time_report,get_inbox_label_matrix_report,get_outgoing_messages_report,send_message,update_conversation_status,assign_conversation,add_labels_to_conversation,set_conversation_priority
+OAUTH_MESSAGE_MODE=outgoing
+```
+
+### What is checked
+
+- **Token**: `typ` is `at+jwt`; the issuer matches exactly; the audience is exactly `OAUTH_RESOURCE` (a string, or an array of exactly one equal element); the algorithm is one of `OAUTH_JWT_ALGORITHMS`; `iss`, `aud`, `sub`, `exp` and `iat` are required; `exp - iat` is at most 3600 s; `nbf` is honored; clock tolerance is 5 s; tokens longer than 8192 characters are rejected; `scope` is a space-separated string that contains `OAUTH_SCOPE` as a whole token; `sub` and `client_id` / `azp` (at least one, equal if both) must be allowlisted. The token is verified on every request.
+- **Errors**: invalid token `401 invalid_token`; wrong subject or client `403 access_denied`; missing scope `403 insufficient_scope`; no usable signing keys `503 temporarily_unavailable` with `Retry-After: 10`. `401` and `403` carry `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp"`.
+- **Signing keys**: fresh for 10 minutes; refreshed in the background afterwards (30 s cooldown); if a refresh fails, cached keys stay usable only while they are younger than 1 hour (a failure never extends that); an unknown `kid` forces one refresh (30 s cooldown); concurrent requests share one download; failures with no usable keys are cached for 15 s; keys are preloaded at startup without blocking it.
+- **HTTP**: stateless (a fresh MCP server per request); `POST /mcp` only, with `application/json`, one JSON-RPC object and at most 64 KiB counted from the bytes received; `GET` / `DELETE` return `405`; any request with an `Origin` header and any request with several `Authorization` headers is rejected; every response sends `Cache-Control: no-store`; 30 s request timeout, 15 s headers timeout, 16 KiB headers. `GET /.well-known/oauth-protected-resource` (and `/mcp`) serves the resource metadata and `GET /healthz` answers `200`. Each authenticated subject is limited to 120 requests per minute (`429` with `Retry-After`), in addition to your proxy's limit.
+- **Accounts**: the effective account of every call (explicit `account_id`, else `CHATWOOT_ACCOUNT_ID`) must be in `OAUTH_ALLOWED_ACCOUNTS`. `get_profile` lists only the allowed accounts. Tools without an account (`get_guide`) are unaffected.
+- **Messages**: `incoming` messages are always rejected. In `private_only` mode only private notes pass (`private: true`). `send_message` has no attachment parameters, so nothing else needs blocking.
+- **Audit**: one JSON line on stderr per tool call, `{"event":"oauth_tool","sub":...,"client":...,"tool":...,"ok":...}`; write tools also carry `account_id`, `conversation_id` and, for `send_message`, `message_kind` (`outgoing` or `private_note`). Denials are `oauth_denied` (status and reason; `sub` and `client` appear only after the signature was verified) and blocked tools are `oauth_tool_blocked`. Message text, contact data, tokens and other arguments or results are never logged.
+
+### Deployment notes
+
+- Expose the OAuth port **only behind a reverse proxy with rate limiting** and TLS; never publish the port on the host. Route the public `https` endpoint (including the two `/.well-known/oauth-protected-resource` paths) to `OAUTH_PORT`, and keep your existing proxy and access rules for the fixed-key listener.
+- `OAUTH_RESOURCE` must be the public URL clients use (`https://your-host/mcp`); configure the identity provider to issue tokens with exactly that audience, issuer, scope, subject and client.
+- Use a dedicated Chatwoot API token and keep the profile as small as your use case allows.
 
 ## Compact responses
 

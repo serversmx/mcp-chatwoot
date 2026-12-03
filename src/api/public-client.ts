@@ -1,5 +1,6 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { logger } from '../utils/logger.js';
+import { attachPathGuard, pathSegment } from './path-guard.js';
 
 export class ChatwootPublicClient {
   private baseUrl: string;
@@ -11,11 +12,12 @@ export class ChatwootPublicClient {
   /** Creates an axios instance scoped to a specific inbox */
   private forInbox(inboxIdentifier: string): AxiosInstance {
     const instance = axios.create({
-      baseURL: `${this.baseUrl}/public/api/v1/inboxes/${inboxIdentifier}`,
+      baseURL: `${this.baseUrl}/public/api/v1/inboxes/${pathSegment(inboxIdentifier, 'inbox_identifier')}`,
       headers: { 'Content-Type': 'application/json' },
       timeout: 30000,
     });
 
+    attachPathGuard(instance);
     instance.interceptors.response.use(
       (response) => response,
       (error: AxiosError) => {
@@ -51,7 +53,7 @@ export class ChatwootPublicClient {
 
   async getContact(inboxIdentifier: string, contactIdentifier: string): Promise<unknown> {
     const http = this.forInbox(inboxIdentifier);
-    const res = await http.get(`/contacts/${contactIdentifier}`);
+    const res = await http.get(`/contacts/${pathSegment(contactIdentifier, 'contact_identifier')}`);
     return res.data;
   }
 
@@ -63,7 +65,7 @@ export class ChatwootPublicClient {
     custom_attributes?: Record<string, unknown>;
   }): Promise<unknown> {
     const http = this.forInbox(inboxIdentifier);
-    const res = await http.patch(`/contacts/${contactIdentifier}`, data);
+    const res = await http.patch(`/contacts/${pathSegment(contactIdentifier, 'contact_identifier')}`, data);
     return res.data;
   }
 

@@ -1,6 +1,7 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { ChatwootConfig } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
+import { assertPathId, attachPathGuard, pathSegment } from './path-guard.js';
 
 function attachErrorInterceptor(instance: AxiosInstance): void {
   instance.interceptors.response.use(
@@ -41,6 +42,7 @@ export class ChatwootClient {
         timeout: 30000,
       });
 
+      attachPathGuard(this.http);
       attachErrorInterceptor(this.http);
     } else {
       this.http = null;
@@ -48,6 +50,7 @@ export class ChatwootClient {
   }
 
   private createAccountInstance(accountId: number): AxiosInstance {
+    assertPathId(accountId, 'account_id');
     const instance = axios.create({
       baseURL: `${this.baseUrl}/api/v1/accounts/${accountId}`,
       headers: {
@@ -57,6 +60,7 @@ export class ChatwootClient {
       timeout: 30000,
     });
 
+    attachPathGuard(instance);
     attachErrorInterceptor(instance);
 
     return instance;
@@ -82,7 +86,8 @@ export class ChatwootClient {
     if (!id) {
       throw new Error('account_id is required when CHATWOOT_ACCOUNT_ID is not set. Call get_profile to list the accounts this token can access.');
     }
-    return axios.create({
+    assertPathId(id, 'account_id');
+    const instance = axios.create({
       baseURL: `${this.baseUrl}/api/v2/accounts/${id}`,
       headers: {
         'api_access_token': this.apiToken,
@@ -90,6 +95,8 @@ export class ChatwootClient {
       },
       timeout: 30000,
     });
+    attachPathGuard(instance);
+    return instance;
   }
 
   get currentAccountId(): number | undefined {
@@ -843,6 +850,7 @@ export class ChatwootClient {
       },
       timeout: 30000,
     });
+    attachPathGuard(http);
     attachErrorInterceptor(http);
     const res = await http.get('/profile');
     return res.data;
@@ -953,7 +961,7 @@ export class ChatwootClient {
 
   async getPortal(portalId: string, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/portals/${portalId}`);
+    const res = await http.get(`/portals/${pathSegment(portalId, 'portal_id')}`);
     return res.data;
   }
 
@@ -969,13 +977,13 @@ export class ChatwootClient {
     config?: Record<string, unknown>;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.patch(`/portals/${portalId}`, data);
+    const res = await http.patch(`/portals/${pathSegment(portalId, 'portal_id')}`, data);
     return res.data;
   }
 
   async deletePortal(portalId: string, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.delete(`/portals/${portalId}`);
+    const res = await http.delete(`/portals/${pathSegment(portalId, 'portal_id')}`);
     return res.data;
   }
 
@@ -987,7 +995,7 @@ export class ChatwootClient {
     category_id?: number;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/portals/${portalId}/articles`, { params });
+    const res = await http.get(`/portals/${pathSegment(portalId, 'portal_id')}/articles`, { params });
     return res.data;
   }
 
@@ -1005,13 +1013,13 @@ export class ChatwootClient {
     meta?: Record<string, unknown>;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.post(`/portals/${portalId}/articles`, data);
+    const res = await http.post(`/portals/${pathSegment(portalId, 'portal_id')}/articles`, data);
     return res.data;
   }
 
   async getArticle(portalId: string, articleId: number, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/portals/${portalId}/articles/${articleId}`);
+    const res = await http.get(`/portals/${pathSegment(portalId, 'portal_id')}/articles/${articleId}`);
     return res.data;
   }
 
@@ -1027,13 +1035,13 @@ export class ChatwootClient {
     meta?: Record<string, unknown>;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.patch(`/portals/${portalId}/articles/${articleId}`, data);
+    const res = await http.patch(`/portals/${pathSegment(portalId, 'portal_id')}/articles/${articleId}`, data);
     return res.data;
   }
 
   async deleteArticle(portalId: string, articleId: number, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.delete(`/portals/${portalId}/articles/${articleId}`);
+    const res = await http.delete(`/portals/${pathSegment(portalId, 'portal_id')}/articles/${articleId}`);
     return res.data;
   }
 
@@ -1043,7 +1051,7 @@ export class ChatwootClient {
     locale?: string;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/portals/${portalId}/categories`, { params });
+    const res = await http.get(`/portals/${pathSegment(portalId, 'portal_id')}/categories`, { params });
     return res.data;
   }
 
@@ -1058,13 +1066,13 @@ export class ChatwootClient {
     associated_category_id?: number;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.post(`/portals/${portalId}/categories`, data);
+    const res = await http.post(`/portals/${pathSegment(portalId, 'portal_id')}/categories`, data);
     return res.data;
   }
 
   async getCategory(portalId: string, categoryId: number, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/portals/${portalId}/categories/${categoryId}`);
+    const res = await http.get(`/portals/${pathSegment(portalId, 'portal_id')}/categories/${categoryId}`);
     return res.data;
   }
 
@@ -1078,13 +1086,13 @@ export class ChatwootClient {
     parent_category_id?: number;
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.patch(`/portals/${portalId}/categories/${categoryId}`, data);
+    const res = await http.patch(`/portals/${pathSegment(portalId, 'portal_id')}/categories/${categoryId}`, data);
     return res.data;
   }
 
   async deleteCategory(portalId: string, categoryId: number, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.delete(`/portals/${portalId}/categories/${categoryId}`);
+    const res = await http.delete(`/portals/${pathSegment(portalId, 'portal_id')}/categories/${categoryId}`);
     return res.data;
   }
 
@@ -1260,7 +1268,7 @@ export class ChatwootClient {
     status: 'draft' | 'published' | 'archived';
   }, accountId?: number): Promise<void> {
     const http = this.forAccount(accountId);
-    await http.patch(`/portals/${portalId}/articles/bulk_actions/update_status`, data);
+    await http.patch(`/portals/${pathSegment(portalId, 'portal_id')}/articles/bulk_actions/update_status`, data);
   }
 
   async bulkUpdateArticlesCategory(portalId: string, data: {
@@ -1268,14 +1276,14 @@ export class ChatwootClient {
     category_id: number;
   }, accountId?: number): Promise<void> {
     const http = this.forAccount(accountId);
-    await http.patch(`/portals/${portalId}/articles/bulk_actions/update_category`, data);
+    await http.patch(`/portals/${pathSegment(portalId, 'portal_id')}/articles/bulk_actions/update_category`, data);
   }
 
   async bulkDeleteArticles(portalId: string, data: {
     ids: number[];
   }, accountId?: number): Promise<void> {
     const http = this.forAccount(accountId);
-    await http.delete(`/portals/${portalId}/articles/bulk_actions/delete_articles`, { data });
+    await http.delete(`/portals/${pathSegment(portalId, 'portal_id')}/articles/bulk_actions/delete_articles`, { data });
   }
 
   async removePortalLocale(portalId: string, data: {
@@ -1283,7 +1291,7 @@ export class ChatwootClient {
   }, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
     // Sent as a query param, matching Chatwoot's own dashboard client.
-    const res = await http.delete(`/portals/${portalId}/remove_locale`, { params: data });
+    const res = await http.delete(`/portals/${pathSegment(portalId, 'portal_id')}/remove_locale`, { params: data });
     return res.data;
   }
 }

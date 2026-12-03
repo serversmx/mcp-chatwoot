@@ -1,6 +1,7 @@
 import axios, { AxiosInstance, AxiosError } from 'axios';
 import { PlatformConfig } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
+import { attachPathGuard } from './path-guard.js';
 
 export class ChatwootPlatformClient {
   private http: AxiosInstance;
@@ -15,6 +16,7 @@ export class ChatwootPlatformClient {
       timeout: 30000,
     });
 
+    attachPathGuard(this.http);
     this.http.interceptors.response.use(
       (response) => response,
       (error: AxiosError) => {

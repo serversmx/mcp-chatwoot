@@ -14,7 +14,8 @@
 
 ### Transport
 - **STDIO** — For Claude Desktop, Claude Code, and other MCP-compatible clients
-- **HTTP/SSE** — Streamable HTTP transport for remote access and multi-client scenarios
+- **HTTP/SSE** — Streamable HTTP transport for remote access and multi-client scenarios. Requires `AUTH_TOKEN` (the server refuses to start without it unless `MCP_HTTP_ALLOW_NO_AUTH=true`). Disabled buckets are neither listed nor callable.
+- **Optional OAuth listener** (`OAUTH_*`, separate `OAUTH_PORT`) — JWT access tokens only, for claude.ai / ChatGPT. Never accepts `AUTH_TOKEN`; the fixed-key listener never accepts JWTs. Tool profile, account allowlist and message mode are configuration. See the README section "OAuth listener".
 
 ### Capabilities
 - 156 MCP tools across 5 API buckets

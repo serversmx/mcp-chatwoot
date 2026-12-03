@@ -47,7 +47,7 @@ export async function handleEnterpriseToolCall(
       );
     }
 
-    logger.debug(`Enterprise tool call: ${toolName}`, args);
+    logger.debug(`Enterprise tool call: ${toolName}`);
     return await dispatchEnterprise(client, toolName, args);
   } catch (error) {
     logger.error(`Enterprise tool error: ${toolName}`, error);

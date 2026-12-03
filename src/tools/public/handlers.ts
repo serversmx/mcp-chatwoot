@@ -31,7 +31,7 @@ export async function handlePublicToolCall(
   args: ToolArgs,
 ): Promise<CallToolResult> {
   try {
-    logger.debug(`Public tool call: ${toolName}`, args);
+    logger.debug(`Public tool call: ${toolName}`);
     return await dispatchPublic(client, toolName, args);
   } catch (error) {
     logger.error(`Public tool error: ${toolName}`, error);

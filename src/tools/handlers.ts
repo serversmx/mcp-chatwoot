@@ -79,7 +79,7 @@ export async function handleToolCall(
       );
     }
 
-    logger.debug(`Tool call: ${toolName}`, args);
+    logger.debug(`Tool call: ${toolName}`);
     const result = await dispatch(client, toolName, args);
     return result;
   } catch (error) {

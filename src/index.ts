@@ -3,7 +3,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer } from './server.js';
 import { getServerConfig } from './utils/config.js';
-import { startHttpServer } from './http-server.js';
+import { startHttpServers } from './http-server.js';
 import { logger } from './utils/logger.js';
 
 async function main(): Promise<void> {
@@ -11,7 +11,7 @@ async function main(): Promise<void> {
 
   if (config.mode === 'http') {
     logger.info('Starting in HTTP mode...');
-    await startHttpServer();
+    await startHttpServers();
   } else {
     logger.info('Starting in STDIO mode...');
     const server = createServer();

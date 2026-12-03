@@ -51,7 +51,7 @@ export async function handlePlatformToolCall(
       );
     }
 
-    logger.debug(`Platform tool call: ${toolName}`, args);
+    logger.debug(`Platform tool call: ${toolName}`);
     return await dispatchPlatform(client, toolName, args);
   } catch (error) {
     logger.error(`Platform tool error: ${toolName}`, error);
