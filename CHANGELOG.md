@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- HTTP mode: every response now sends `Cache-Control: no-store` (health, MCP, 401/404 and body-parser errors), so a CDN in front of the server can no longer cache `/health` or error pages. SSE streams keep the MCP SDK's `no-cache, no-transform`.
+
 ## [0.8.0] — 2026-12-02
 
 ### Changed

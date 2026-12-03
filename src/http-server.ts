@@ -1,3 +1,4 @@
+import type { Server as HttpServer } from 'node:http';
 import express from 'express';
 import crypto from 'crypto';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -32,7 +33,7 @@ interface SessionEntry {
   lastActivity: number;
 }
 
-export async function startHttpServer(): Promise<void> {
+export async function startHttpServer(): Promise<HttpServer> {
   const serverConfig = getServerConfig();
   const chatwootConfig = getChatwootConfig();
   const client = new ChatwootClient(chatwootConfig);
@@ -67,6 +68,13 @@ export async function startHttpServer(): Promise<void> {
 
   const sessions = new Map<string, SessionEntry>();
   const app = express();
+
+  // Never let a proxy or CDN cache any response (health, MCP or errors). Registered first so it
+  // also covers body-parser errors and 404s.
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   app.use(express.json());
 
@@ -233,9 +241,9 @@ export async function startHttpServer(): Promise<void> {
         logger.debug(`Session expired: ${id.slice(0, 8)}...`);
       }
     }
-  }, 60_000);
+  }, 60_000).unref();
 
-  app.listen(serverConfig.port, () => {
+  return app.listen(serverConfig.port, () => {
     logger.info(`HTTP server listening on port ${serverConfig.port}`);
     logger.info(`Health: http://localhost:${serverConfig.port}/health`);
     logger.info(`MCP:    http://localhost:${serverConfig.port}/mcp`);
