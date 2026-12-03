@@ -14,3 +14,4 @@ wallaby.js
 
 # Playwright MCP output
 .playwright-mcp/
+plugin/chatwoot-skills/.app.json
