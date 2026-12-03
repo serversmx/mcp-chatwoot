@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- Logs now show the name, message (truncated) and status code of errors instead of `{}` (for example the MCP SDK rejecting a client probe). The stack, request config and response body are never logged.
+
 ## [0.9.0] — 2026-12-03
 
 ### Added
