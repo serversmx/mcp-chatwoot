@@ -1,9 +1,10 @@
 # Chatwoot skills plugin
 
-A small plugin for ChatGPT and Codex that adds four skills on top of an existing
-mcp-chatwoot connection. It ships no server and no credentials: it reuses a connector
-app you already created and authorized for your mcp-chatwoot instance (ideally its
-OAuth listener with a read + private notes tool profile).
+Four skills for ChatGPT, Codex and Claude Code that work on top of an existing
+mcp-chatwoot connection. They ship no server and no credentials. In ChatGPT the plugin
+reuses a connector app you already authorized for your instance (ideally its OAuth
+listener with a read + private notes tool profile); in Codex and Claude Code the skills
+use the MCP server you already configured there.
 
 | Skill | When it triggers |
 |-------|------------------|
@@ -23,7 +24,9 @@ OAuth listener with a read + private notes tool profile).
   plus `send_message`. The skills are guidance on top of that, not a replacement.
 - Skills defer parameters, filters and report options to the server's `get_guide` tool.
 
-## Build
+## Install
+
+### ChatGPT
 
 The connector app id is specific to your workspace, so it is injected at build time and
 never committed:
@@ -32,12 +35,27 @@ never committed:
 CHATWOOT_APP_ID=<hex id after asdk_app_> plugin/build.sh
 ```
 
-This writes `plugin/dist/chatwoot-skills-<version>.zip` (ignored by git), which you can
-upload as a plugin file. `.app.json.example` shows the shape of the generated `.app.json`.
+This writes `plugin/dist/chatwoot-skills-<version>.zip` (ignored by git). Upload it in
+ChatGPT with *Plugins → Add → Upload plugin file*; it binds to the connector app you
+already authorized. `.app.json.example` shows the shape of the generated `.app.json`.
 
-## Codex
+### Codex
 
-The plugin is named `chatwoot-skills`, so it does not clash with an MCP server entry named
-`chatwoot` in `~/.codex/config.toml`. If you already use mcp-chatwoot directly in Codex, you
-do not need to enable the plugin's app as well; the skill files work with either
-connection because the tool names are the same.
+Codex syncs a plugin uploaded to ChatGPT into its plugin cache. Enable it in
+`~/.codex/config.toml` (`[plugins."chatwoot-skills@<marketplace>"] enabled = true`).
+The skills then use whatever mcp-chatwoot connection Codex has; the plugin is named
+`chatwoot-skills`, so it does not clash with an MCP server entry named `chatwoot`.
+
+To let the read tools run without prompts, including in `codex exec`, while writes keep
+asking for approval (and are rejected in `codex exec`), merge
+[`plugin/codex-config.example.toml`](../codex-config.example.toml) into your config.
+
+### Claude Code
+
+```bash
+plugin/install-claude.sh
+```
+
+Copies the skills to `~/.claude/skills/` (override with `CLAUDE_SKILLS_DIR`). Run it again
+after pulling to keep them in sync, then open a new session. The skills use the
+mcp-chatwoot server you added with `claude mcp add`.
