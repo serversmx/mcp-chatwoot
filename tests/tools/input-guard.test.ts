@@ -61,6 +61,9 @@ describe('validateToolArgs', () => {
     expect(validateToolArgs(tool('add_inbox_agents'), { inbox_id: 1, user_ids: [1, '2'] })).toMatchObject({ ok: true, args: { user_ids: [1, 2] } });
     expect(validateToolArgs(tool('add_inbox_agents'), { inbox_id: 1, user_ids: [1, '2/x'] }).ok).toBe(false);
     expect(validateToolArgs(tool('add_inbox_agents'), { inbox_id: 1, user_ids: '1' }).ok).toBe(false);
+    // 0 is never a valid element, at any position (the array index must not act as a flag)
+    expect(validateToolArgs(tool('add_inbox_agents'), { inbox_id: 1, user_ids: [1, 0] }).ok).toBe(false);
+    expect(validateToolArgs(tool('add_inbox_agents'), { inbox_id: 1, user_ids: [0] }).ok).toBe(false);
   });
 
   it('validates string path segments (portal_id, inbox_identifier, contact_identifier)', () => {
@@ -73,9 +76,16 @@ describe('validateToolArgs', () => {
     expect(validateToolArgs(tool('public_get_contact'), { inbox_identifier: 'abc', contact_identifier: 'a/../b' }).ok).toBe(false);
   });
 
-  it('validates enum values', () => {
-    expect(validateToolArgs(tool('update_conversation_status'), { conversation_id: 1, status: 'open' }).ok).toBe(true);
-    expect(validateToolArgs(tool('update_conversation_status'), { conversation_id: 1, status: '../x' }).ok).toBe(false);
+  it('leaves enum checks to Chatwoot (schemas may lag behind the API)', () => {
+    // get_account_report: Chatwoot accepts metrics that the schema enum may not list yet.
+    expect(validateToolArgs(tool('get_account_report'), { account_id: 1, type: 'account', metric: 'reply_time' }).ok).toBe(true);
+  });
+
+  it('accepts 0 to remove an assignment, but never for IDs used in paths', () => {
+    expect(validateToolArgs(tool('assign_conversation'), { conversation_id: 7, team_id: 0 }).ok).toBe(true);
+    expect(validateToolArgs(tool('assign_conversation'), { conversation_id: 7, assignee_id: 0 }).ok).toBe(true);
+    expect(validateToolArgs(tool('assign_conversation'), { conversation_id: 0, team_id: 1 }).ok).toBe(false);
+    expect(validateToolArgs(tool('assign_conversation'), { conversation_id: 7, team_id: -1 }).ok).toBe(false);
   });
 
   it('does not mutate its input', () => {

@@ -127,7 +127,7 @@ describe('OAuth listener: HTTP behavior', () => {
     const names = (json.result.tools as { name: string }[]).map((t) => t.name).sort();
     expect(names).toEqual([
       'chatwoot_health', 'get_conversation', 'get_guide', 'get_profile', 'list_conversations',
-      'list_messages', 'send_message', 'update_conversation_status',
+      'list_messages', 'send_message',
     ]);
   });
 

@@ -68,7 +68,7 @@ export function oauthEnv(port: number, overrides: Record<string, string | undefi
     OAUTH_SCOPE: SCOPE,
     OAUTH_ALLOWED_SUBJECTS: SUB,
     OAUTH_ALLOWED_CLIENT_IDS: CLIENT,
-    OAUTH_ALLOWED_TOOLS: 'get_profile,list_conversations,get_conversation,send_message,update_conversation_status,get_guide,chatwoot_health,list_messages',
+    OAUTH_ALLOWED_TOOLS: 'get_profile,list_conversations,get_conversation,send_message,get_guide,chatwoot_health,list_messages',
     OAUTH_ALLOWED_ACCOUNTS: '1,2',
     OAUTH_PORT: String(port),
     ...overrides,

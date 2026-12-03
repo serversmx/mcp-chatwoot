@@ -6,7 +6,6 @@ export type GuardResult = { ok: true; args: ToolArgs } | { ok: false; message: s
 
 interface PropSchema {
   type?: string;
-  enum?: unknown[];
   items?: { type?: string };
 }
 
@@ -19,12 +18,19 @@ const PATH_STRING_PROPS = new Set(['portal_id', 'inbox_identifier', 'contact_ide
 /** Letters, digits and . _ ~ @ + : -, starting with a letter or digit (so never "." or ".."). */
 const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._~@+:-]{0,254}$/;
 
-/** Positive safe integer; digit-only strings are accepted and coerced. */
-export function toId(value: unknown): number | undefined {
-  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0 ? value : undefined;
+/**
+ * Body fields where 0 is meaningful (Chatwoot treats 0 as "remove the assignment"). They are
+ * never interpolated into a URL path.
+ */
+const ZERO_ALLOWED = new Set(['assignee_id', 'team_id']);
+
+/** Positive safe integer (or 0 when allowZero); digit-only strings are accepted and coerced. */
+export function toId(value: unknown, allowZero = false): number | undefined {
+  const min = allowZero ? 0 : 1;
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= min ? value : undefined;
   if (typeof value === 'string' && /^\d{1,16}$/.test(value)) {
     const id = Number(value);
-    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+    return Number.isSafeInteger(id) && id >= min ? id : undefined;
   }
   return undefined;
 }
@@ -34,7 +40,6 @@ export function toId(value: unknown): number | undefined {
  * - numeric IDs (account_id, *_id, id, before, after, in_reply_to) must be positive safe integers;
  * - arrays of IDs (ids, *_ids) must contain only such integers;
  * - string path segments (portal_id, inbox_identifier, contact_identifier) must be a safe token;
- * - enum-constrained strings must match one of the declared values.
  * It returns a sanitized copy of the arguments (digit-only strings become numbers) and never
  * mutates the input.
  */
@@ -61,7 +66,7 @@ export function validateToolArgs(tool: Tool, input: ToolArgs): GuardResult {
     }
 
     if (isIdProp) {
-      const id = toId(value);
+      const id = toId(value, ZERO_ALLOWED.has(name));
       if (id === undefined) {
         return { ok: false, message: `Invalid arguments: "${name}" must be a positive integer.` };
       }
@@ -70,7 +75,7 @@ export function validateToolArgs(tool: Tool, input: ToolArgs): GuardResult {
       if (!Array.isArray(value)) {
         return { ok: false, message: `Invalid arguments: "${name}" must be an array of positive integers.` };
       }
-      const ids = value.map(toId);
+      const ids = value.map((item) => toId(item));
       if (ids.some((id) => id === undefined)) {
         return { ok: false, message: `Invalid arguments: "${name}" must contain only positive integers.` };
       }
@@ -78,10 +83,6 @@ export function validateToolArgs(tool: Tool, input: ToolArgs): GuardResult {
     } else if (isPathString) {
       if (typeof value !== 'string' || !SAFE_SEGMENT.test(value)) {
         return { ok: false, message: `Invalid arguments: "${name}" contains characters that are not allowed.` };
-      }
-    } else if (spec.type === 'string' && Array.isArray(spec.enum)) {
-      if (typeof value !== 'string' || !spec.enum.includes(value)) {
-        return { ok: false, message: `Invalid arguments: "${name}" must be one of: ${spec.enum.join(', ')}.` };
       }
     }
   }

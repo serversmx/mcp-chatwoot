@@ -5,6 +5,7 @@
  */
 import { publicTools } from '../tools/public/definitions.js';
 import { platformTools } from '../tools/platform/definitions.js';
+import { isWriteTool } from './audit.js';
 
 export type MessageMode = 'private_only' | 'outgoing';
 
@@ -188,6 +189,18 @@ export function loadOAuthConfig(env: NodeJS.ProcessEnv, ctx: OAuthConfigContext)
     throw new Error('OAuth config: OAUTH_MESSAGE_MODE must be private_only or outgoing');
   }
   const messageMode: MessageMode = rawMode === 'outgoing' ? 'outgoing' : 'private_only';
+  if (messageMode === 'private_only') {
+    // Status changes, assignment, labels and similar writes can reach customers indirectly
+    // (CSAT surveys on resolve, automation rules). With private_only the only write allowed is
+    // send_message, and that one is limited to private notes.
+    for (const name of allowedTools) {
+      if (name !== 'send_message' && isWriteTool(name)) {
+        throw new Error(
+          `OAuth config: ${name} is a write tool and OAUTH_MESSAGE_MODE=private_only only allows send_message (private notes); use OAUTH_MESSAGE_MODE=outgoing to expose it`,
+        );
+      }
+    }
+  }
 
   return {
     issuer: issuer.raw,

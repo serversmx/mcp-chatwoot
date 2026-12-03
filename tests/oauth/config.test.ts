@@ -68,6 +68,12 @@ describe('loadOAuthConfig', () => {
     expect(loadOAuthConfig(env('list_conversations,send_message'), wide)?.allowedTools.size).toBe(2);
   });
 
+  it('private_only refuses every write tool except send_message (indirect sends: CSAT, automations)', () => {
+    expect(() => load({ OAUTH_ALLOWED_TOOLS: 'list_conversations,send_message,update_conversation_status' })).toThrow(/private_only only allows send_message/);
+    expect(load({ OAUTH_ALLOWED_TOOLS: 'list_conversations,send_message,update_conversation_status', OAUTH_MESSAGE_MODE: 'outgoing' })?.allowedTools.size).toBe(3);
+    expect(load({ OAUTH_ALLOWED_TOOLS: 'list_conversations,get_conversation,send_message' })?.messageMode).toBe('private_only');
+  });
+
   it('requires positive integer accounts', () => {
     for (const bad of ['0', '-1', '1.5', 'abc', '01', '1,x']) {
       expect(() => load({ OAUTH_ALLOWED_ACCOUNTS: bad }), bad).toThrow();

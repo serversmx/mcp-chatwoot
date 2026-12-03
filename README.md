@@ -288,7 +288,7 @@ OAUTH_MESSAGE_MODE=private_only   # private_only (default) or outgoing
 | `OAUTH_JWKS_URL` | Yes | Signing keys. Either `https` on the same origin as the issuer, or `http` to a single-label internal host name (no dots, for example `http://idp-internal:3001/oidc/jwks`). Redirects are never followed; 10 s deadline, 64 KiB maximum. |
 | `OAUTH_ALLOWED_SUBJECTS` | Yes | Comma list of allowed `sub` values. |
 | `OAUTH_ALLOWED_CLIENT_IDS` | Yes | Comma list of allowed `client_id` / `azp` values. |
-| `OAUTH_ALLOWED_TOOLS` | Yes | Comma list of the tools this listener may expose. Checked at startup against the tools that are really registered (enabled buckets); an unknown name aborts startup. `public_*`, `platform_*` and `create_conversation` are refused even if listed: the account allowlist and the message mode cannot be enforced on them. |
+| `OAUTH_ALLOWED_TOOLS` | Yes | Comma list of the tools this listener may expose. Checked at startup against the tools that are really registered (enabled buckets); an unknown name aborts startup. `public_*`, `platform_*` and `create_conversation` are refused even if listed: the account allowlist and the message mode cannot be enforced on them. With `OAUTH_MESSAGE_MODE=private_only` every write tool other than `send_message` is refused too (status changes, assignment or labels can reach customers indirectly through CSAT surveys or automation rules). |
 | `OAUTH_ALLOWED_ACCOUNTS` | Yes | Comma list of Chatwoot account IDs (positive integers) reachable through this listener. |
 | `OAUTH_PORT` | Yes | Port of the OAuth listener (1-65535, different from `PORT`). |
 | `OAUTH_JWT_ALGORITHMS` | No | Allowed signing algorithms: `ES256`, `ES384` (default), `RS256`. |
