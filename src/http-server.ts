@@ -1,29 +1,15 @@
-import type { Server as HttpServer } from 'node:http';
+import { createServer as createHttpServer, type Server as HttpServer } from 'node:http';
 import express from 'express';
 import crypto from 'crypto';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  Tool,
-} from '@modelcontextprotocol/sdk/types.js';
-import { ChatwootClient } from './api/client.js';
-import { ChatwootPublicClient } from './api/public-client.js';
-import { ChatwootPlatformClient } from './api/platform-client.js';
-import { getChatwootConfig, getPlatformConfig, getBucketConfig, getServerConfig } from './utils/config.js';
+import { getServerConfig } from './utils/config.js';
 import { logger } from './utils/logger.js';
 import { SERVER_VERSION } from './utils/version.js';
-import { tools as coreTools } from './tools/definitions.js';
-import { handleToolCall } from './tools/handlers.js';
-import { publicTools } from './tools/public/definitions.js';
-import { handlePublicToolCall } from './tools/public/handlers.js';
-import { platformTools } from './tools/platform/definitions.js';
-import { handlePlatformToolCall } from './tools/platform/handlers.js';
-import { enterpriseTools } from './tools/enterprise/definitions.js';
-import { handleEnterpriseToolCall } from './tools/enterprise/handlers.js';
-import { helpCenterTools } from './tools/helpcenter/definitions.js';
-import { handleHelpCenterToolCall } from './tools/helpcenter/handlers.js';
+import { createToolRegistry } from './tools/registry.js';
+import { createMcpServer, createToolGate } from './tools/gate.js';
+import { loadOAuthConfig, type OAuthConfig } from './oauth/config.js';
+import { createOAuthServer, type OAuthListenerOptions } from './oauth/listener.js';
 
 const SESSION_TIMEOUT = 5 * 60 * 1000;
 
@@ -33,39 +19,56 @@ interface SessionEntry {
   lastActivity: number;
 }
 
-export async function startHttpServer(): Promise<HttpServer> {
+export interface HttpServers {
+  /** Fixed-key listener (PORT). Never accepts JWTs. */
+  main: HttpServer;
+  /** OAuth listener (OAUTH_PORT); present only when OAUTH_* is configured. Never accepts AUTH_TOKEN. */
+  oauth?: HttpServer;
+}
+
+export interface StartOptions {
+  /** Test seams for the OAuth listener (JWKS download, clock, rate limit). */
+  oauth?: OAuthListenerOptions;
+}
+
+function sha256(value: string): Buffer {
+  return crypto.createHash('sha256').update(value).digest();
+}
+
+function listen(server: HttpServer, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+}
+
+/**
+ * Starts the HTTP transport. All configuration is validated BEFORE any port is opened:
+ * - AUTH_TOKEN is mandatory unless MCP_HTTP_ALLOW_NO_AUTH=true is set explicitly;
+ * - if any OAUTH_* variable is set, the whole OAuth configuration must be valid.
+ */
+export async function startHttpServers(options: StartOptions = {}): Promise<HttpServers> {
   const serverConfig = getServerConfig();
-  const chatwootConfig = getChatwootConfig();
-  const client = new ChatwootClient(chatwootConfig);
-  const buckets = getBucketConfig();
 
-  // Build tool list based on enabled buckets
-  const allTools: Tool[] = [...coreTools];
-
-  let publicClient: ChatwootPublicClient | null = null;
-  if (buckets.publicApi) {
-    publicClient = new ChatwootPublicClient(chatwootConfig.baseUrl);
-    allTools.push(...publicTools);
-  }
-
-  let platformClient: ChatwootPlatformClient | null = null;
-  if (buckets.platformApi) {
-    const platformConfig = getPlatformConfig();
-    if (platformConfig) {
-      platformClient = new ChatwootPlatformClient(platformConfig);
-      allTools.push(...platformTools);
+  if (!serverConfig.authToken) {
+    if (!serverConfig.allowNoAuth) {
+      throw new Error(
+        'HTTP mode requires AUTH_TOKEN. Set AUTH_TOKEN, or set MCP_HTTP_ALLOW_NO_AUTH=true to run without authentication (not recommended).',
+      );
     }
+    logger.warn('MCP_HTTP_ALLOW_NO_AUTH=true: the /mcp endpoint is open to anyone who can reach it.');
   }
 
-  if (buckets.enterprise) allTools.push(...enterpriseTools);
-  if (buckets.helpCenter) allTools.push(...helpCenterTools);
+  const registry = createToolRegistry();
+  const oauthConfig: OAuthConfig | null = loadOAuthConfig(process.env, {
+    toolNames: registry.names,
+    mainPort: serverConfig.port,
+  });
 
-  // Name lookups for routing
-  const publicToolNames = new Set(publicTools.map((t) => t.name));
-  const platformToolNames = new Set(platformTools.map((t) => t.name));
-  const enterpriseToolNames = new Set(enterpriseTools.map((t) => t.name));
-  const helpCenterToolNames = new Set(helpCenterTools.map((t) => t.name));
-
+  const gate = createToolGate(registry);
   const sessions = new Map<string, SessionEntry>();
   const app = express();
 
@@ -91,14 +94,15 @@ export async function startHttpServer(): Promise<HttpServer> {
     next();
   });
 
-  // Auth middleware for MCP endpoint
+  // Auth middleware for the MCP endpoint: the fixed AUTH_TOKEN only (JWTs are never accepted here)
+  const expectedHash = serverConfig.authToken ? sha256(serverConfig.authToken) : undefined;
   function authMiddleware(
     req: express.Request,
     res: express.Response,
     next: express.NextFunction,
   ): void {
-    if (!serverConfig.authToken) {
-      next();
+    if (!expectedHash) {
+      next(); // only reachable with MCP_HTTP_ALLOW_NO_AUTH=true
       return;
     }
 
@@ -108,43 +112,12 @@ export async function startHttpServer(): Promise<HttpServer> {
       return;
     }
 
-    const token = authHeader.slice(7);
-    const expected = serverConfig.authToken;
-
-    const tokenBuf = Buffer.from(token);
-    const expectedBuf = Buffer.from(expected);
-
-    if (tokenBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(tokenBuf, expectedBuf)) {
+    if (!crypto.timingSafeEqual(sha256(authHeader.slice(7)), expectedHash)) {
       res.status(401).json({ error: 'Invalid token' });
       return;
     }
 
     next();
-  }
-
-  /** Route tool call to the correct bucket handler */
-  async function routeToolCall(name: string, toolArgs: Record<string, unknown>) {
-    if (publicToolNames.has(name)) {
-      if (!publicClient) {
-        return { content: [{ type: 'text' as const, text: 'Public API bucket not enabled.' }], isError: true };
-      }
-      return handlePublicToolCall(publicClient, name, toolArgs);
-    }
-    if (platformToolNames.has(name)) {
-      if (!platformClient) {
-        return { content: [{ type: 'text' as const, text: 'Platform API bucket not enabled.' }], isError: true };
-      }
-      return handlePlatformToolCall(platformClient, name, toolArgs, buckets.platformSafeMode);
-    }
-    if (enterpriseToolNames.has(name)) {
-      const safeMode = process.env.MCP_SAFE_MODE === 'true';
-      return handleEnterpriseToolCall(client, name, toolArgs, safeMode);
-    }
-    if (helpCenterToolNames.has(name)) {
-      const safeMode = process.env.MCP_SAFE_MODE === 'true';
-      return handleHelpCenterToolCall(client, name, toolArgs, safeMode);
-    }
-    return handleToolCall(client, name, toolArgs);
   }
 
   // Health check
@@ -154,7 +127,7 @@ export async function startHttpServer(): Promise<HttpServer> {
       server: 'mcp-chatwoot',
       version: SERVER_VERSION,
       activeSessions: sessions.size,
-      tools: allTools.length,
+      tools: gate.listTools().length,
     });
   });
 
@@ -167,20 +140,7 @@ export async function startHttpServer(): Promise<HttpServer> {
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => sessionId,
       });
-
-      const server = new Server(
-        { name: 'mcp-chatwoot', version: SERVER_VERSION },
-        { capabilities: { tools: {} } },
-      );
-
-      server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: allTools }));
-
-      server.setRequestHandler(CallToolRequestSchema, async (request) => {
-        const { name, arguments: args } = request.params;
-        logger.info(`[${sessionId.slice(0, 8)}] Tool call: ${name}`);
-        return routeToolCall(name, (args || {}) as Record<string, unknown>);
-      });
-
+      const server = createMcpServer(gate);
       await server.connect(transport);
 
       session = { transport, server, lastActivity: Date.now() };
@@ -243,10 +203,30 @@ export async function startHttpServer(): Promise<HttpServer> {
     }
   }, 60_000).unref();
 
-  return app.listen(serverConfig.port, () => {
-    logger.info(`HTTP server listening on port ${serverConfig.port}`);
-    logger.info(`Health: http://localhost:${serverConfig.port}/health`);
-    logger.info(`MCP:    http://localhost:${serverConfig.port}/mcp`);
-    logger.info(`Tools:  ${allTools.length} total`);
-  });
+  const httpServer = createHttpServer(app);
+  await listen(httpServer, serverConfig.port);
+  logger.info(`HTTP server listening on port ${serverConfig.port}`);
+  logger.info(`Health: http://localhost:${serverConfig.port}/health`);
+  logger.info(`MCP:    http://localhost:${serverConfig.port}/mcp`);
+  logger.info(`Tools:  ${gate.listTools().length} total`);
+
+  let oauth: HttpServer | undefined;
+  if (oauthConfig) {
+    oauth = createOAuthServer(oauthConfig, registry, options.oauth);
+    try {
+      await listen(oauth, oauthConfig.port);
+    } catch (error) {
+      await new Promise<void>((resolve) => httpServer.close(() => resolve()));
+      throw error;
+    }
+    httpServer.once('close', () => oauth?.close());
+    logger.info(`OAuth listener on port ${oauthConfig.port}: ${oauthConfig.allowedTools.size} tools`);
+  }
+
+  return { main: httpServer, oauth };
+}
+
+/** Backwards compatible entry point: starts the listeners and returns the fixed-key one. */
+export async function startHttpServer(): Promise<HttpServer> {
+  return (await startHttpServers()).main;
 }
