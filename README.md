@@ -330,9 +330,9 @@ OAUTH_MESSAGE_MODE=outgoing
 - `OAUTH_RESOURCE` must be the public URL clients use (`https://your-host/mcp`); configure the identity provider to issue tokens with exactly that audience, issuer, scope, subject and client.
 - Use a dedicated Chatwoot API token and keep the profile as small as your use case allows.
 
-### Skills plugin for ChatGPT and Codex
+### Skills for ChatGPT, Codex and Claude Code
 
-[`plugin/chatwoot-skills`](plugin/chatwoot-skills/README.md) adds four read-only skills (pending review, search, reports, private notes) on top of a connector you already authorized against the OAuth listener. Build it with `CHATWOOT_APP_ID=<your app id> plugin/build.sh`; the app id is injected at build time and never committed.
+[`plugin/chatwoot-skills`](plugin/chatwoot-skills/README.md) adds four read-only skills (pending review, search, reports, private notes) on top of an mcp-chatwoot connection (in ChatGPT, a connector you already authorized against the OAuth listener). Install it in ChatGPT (`plugin/build.sh`), Codex (`plugin/codex-config.example.toml`) or Claude Code (`plugin/install-claude.sh`); see its README.
 
 ## Compact responses
 
@@ -419,7 +419,7 @@ To discover those accounts, call `get_profile` (it needs no `account_id`): its `
 - [docs/SCOPE.md](docs/SCOPE.md) — Tool scope and safe-mode behavior
 - [docs/PLATFORM_SECURITY.md](docs/PLATFORM_SECURITY.md) — Platform API security guide
 - [docs/ENTERPRISE.md](docs/ENTERPRISE.md) — Enterprise endpoints documentation
-- [plugin/chatwoot-skills/README.md](plugin/chatwoot-skills/README.md) — Skills plugin for ChatGPT and Codex
+- [plugin/chatwoot-skills/README.md](plugin/chatwoot-skills/README.md) — Skills for ChatGPT, Codex and Claude Code
 - [CHANGELOG.md](CHANGELOG.md) — Release history
 
 ## Docker

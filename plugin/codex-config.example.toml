@@ -1,0 +1,115 @@
+# Codex: run mcp-chatwoot reads without prompts (also in `codex exec`),
+# while every other tool (writes, notes, deletes) still asks for approval.
+# In `codex exec` (approval policy "never") those other tools are rejected with
+# "MCP tool call requires approval, but approval policy is never".
+# Merge this into ~/.codex/config.toml under your existing [mcp_servers.chatwoot] entry.
+# The tools do not declare readOnlyHint, so default_tools_approval_mode = "writes"
+# would prompt for everything: the read tools are listed one by one instead.
+
+[mcp_servers.chatwoot]
+# url = "https://your-host/mcp"   (keep your existing url / auth lines)
+default_tools_approval_mode = "prompt"
+
+[mcp_servers.chatwoot.tools.chatwoot_health]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_profile]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_guide]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.count_conversations]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_conversations]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_conversation]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.filter_conversations]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_conversation_counts]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_conversation_labels]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_conversation_unread_counts]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_messages]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_contacts]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_contact]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.search_contacts]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.filter_contacts]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_contact_conversations]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_contact_labels]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_inboxes]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_inbox]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_agents]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_agent]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_teams]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_team]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_team_members]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_labels]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_canned_responses]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_report_summary]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_account_report]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_conversation_statistics]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_conversation_metrics]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_first_response_time_report]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_inbox_label_matrix_report]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_outgoing_messages_report]
+approval_mode = "approve"
+
+# Skills: if you uploaded the plugin to ChatGPT, Codex syncs it into its plugin cache.
+# Enable it with the marketplace name Codex shows for it, for example:
+# [plugins."chatwoot-skills@created-by-me-remote"]
+# enabled = true
