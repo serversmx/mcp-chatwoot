@@ -330,6 +330,10 @@ OAUTH_MESSAGE_MODE=outgoing
 - `OAUTH_RESOURCE` must be the public URL clients use (`https://your-host/mcp`); configure the identity provider to issue tokens with exactly that audience, issuer, scope, subject and client.
 - Use a dedicated Chatwoot API token and keep the profile as small as your use case allows.
 
+### Skills plugin for ChatGPT and Codex
+
+[`plugin/chatwoot-skills`](plugin/chatwoot-skills/README.md) adds four read-only skills (pending review, search, reports, private notes) on top of a connector you already authorized against the OAuth listener. Build it with `CHATWOOT_APP_ID=<your app id> plugin/build.sh`; the app id is injected at build time and never committed.
+
 ## Compact responses
 
 List tools return a **compact summary by default** to save tokens: `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts` and `list_inboxes`. A conversation keeps its id, status, priority, inbox, team, channel, assignee, contact, labels, `can_reply`, timestamps and a 280-character excerpt of the last message (with `private` and an attachment count). Pass `verbose: true` to get the full Chatwoot object, or set `MCP_DEFAULT_VERBOSE=true` to keep full objects as the default. `limit` caps the items returned from a page; when it cuts, the response says so in a `limited` field and the `meta` counts stay the full totals. `list_messages` accepts `before`/`after` (message ID) to page through long conversations. All responses are compact JSON (no indentation).
@@ -415,6 +419,7 @@ To discover those accounts, call `get_profile` (it needs no `account_id`): its `
 - [docs/SCOPE.md](docs/SCOPE.md) — Tool scope and safe-mode behavior
 - [docs/PLATFORM_SECURITY.md](docs/PLATFORM_SECURITY.md) — Platform API security guide
 - [docs/ENTERPRISE.md](docs/ENTERPRISE.md) — Enterprise endpoints documentation
+- [plugin/chatwoot-skills/README.md](plugin/chatwoot-skills/README.md) — Skills plugin for ChatGPT and Codex
 - [CHANGELOG.md](CHANGELOG.md) — Release history
 
 ## Docker

@@ -1,0 +1,31 @@
+{
+  "interface": {
+    "capabilities": [],
+    "category": "Productivity",
+    "composerIcon": "./assets/icon.svg",
+    "defaultPrompt": [
+      "Review today's pending Chatwoot conversations across my accounts.",
+      "Find the open conversations that have waited the longest and summarize them.",
+      "Give me this week's Chatwoot report for one account."
+    ],
+    "developerName": "Renato Ascencio",
+    "displayName": "Chatwoot",
+    "logo": "./assets/icon.svg",
+    "longDescription": "Skills for reviewing pending conversations, searching and filtering, reading reports and leaving private notes in Chatwoot through the mcp-chatwoot server. The skills only read data and write private notes: they never reply to customers, resolve, assign or label conversations.",
+    "shortDescription": "Chatwoot review, search, reports and private notes"
+  },
+  "apps": "./.app.json",
+  "name": "chatwoot-skills",
+  "version": "0.1.0",
+  "description": "Read-only Chatwoot skills (pending review, search, reports, private notes) for an existing mcp-chatwoot connection.",
+  "author": {
+    "name": "Renato Ascencio"
+  },
+  "keywords": [
+    "chatwoot",
+    "support",
+    "conversations",
+    "mcp"
+  ],
+  "skills": "./skills"
+}

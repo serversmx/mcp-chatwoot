@@ -1,0 +1,7 @@
+{
+  "apps": {
+    "dev-<APP_ID>": {
+      "id": "asdk_app_<APP_ID>"
+    }
+  }
+}
