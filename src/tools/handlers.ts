@@ -2,6 +2,7 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ChatwootClient, ChatwootApiError } from '../api/client.js';
 import { logger } from '../utils/logger.js';
 import { sanitizeResponse } from '../utils/sanitize.js';
+import { responseView } from '../utils/views.js';
 
 type ToolArgs = Record<string, unknown>;
 
@@ -35,7 +36,7 @@ function textResult(content: string, isError = false): CallToolResult {
 }
 
 function jsonResult(data: unknown): CallToolResult {
-  return textResult(JSON.stringify(sanitizeResponse(data), null, 2));
+  return textResult(JSON.stringify(sanitizeResponse(data)));
 }
 
 function errorResult(error: unknown): CallToolResult {
@@ -98,7 +99,7 @@ async function dispatch(
         args.sort as string | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'contact', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'get_contact': {
@@ -135,12 +136,12 @@ async function dispatch(
         args.page as number | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'contact', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'get_contact_conversations': {
       const data = await client.getContactConversations(args.contact_id as number, acct(args));
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'conversation', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'delete_contact': {
@@ -154,7 +155,7 @@ async function dispatch(
         args.page as number | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'contact', args.verbose === true, args.limit as number | undefined));
     }
 
     // ─── Conversations ──────────────────────────────────
@@ -168,7 +169,7 @@ async function dispatch(
         page: args.page as number | undefined,
         sort_by: args.sort_by as string | undefined,
       }, acct(args));
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'conversation', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'get_conversation': {
@@ -246,7 +247,10 @@ async function dispatch(
     }
 
     case 'list_messages': {
-      const data = await client.listMessages(args.conversation_id as number, acct(args));
+      const data = await client.listMessages(args.conversation_id as number, acct(args), {
+        before: args.before as number | undefined,
+        after: args.after as number | undefined,
+      });
       return jsonResult(data);
     }
 
@@ -312,7 +316,7 @@ async function dispatch(
     // ─── Inboxes ─────────────────────────────────────────
     case 'list_inboxes': {
       const data = await client.listInboxes(acct(args));
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'inbox', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'get_inbox': {
@@ -555,7 +559,7 @@ async function dispatch(
         acct(args),
         { sort_by: args.sort_by as string | undefined },
       );
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'conversation', args.verbose === true, args.limit as number | undefined));
     }
 
     // ─── Contacts (merge) ────────────────────────────────
@@ -832,7 +836,7 @@ async function dispatch(
         q: args.q as string | undefined,
         page: args.page as number | undefined,
       }, acct(args));
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'contact', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'search_company_contacts': {
@@ -842,7 +846,7 @@ async function dispatch(
         args.page as number | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'contact', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'add_company_contact': {
@@ -868,7 +872,7 @@ async function dispatch(
         sort_by: args.sort_by as string | undefined,
         page: args.page as number | undefined,
       }, acct(args));
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'conversation', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'filter_company_conversations': {
@@ -881,7 +885,7 @@ async function dispatch(
         },
         acct(args),
       );
-      return jsonResult(data);
+      return jsonResult(responseView(data, 'conversation', args.verbose === true, args.limit as number | undefined));
     }
 
     case 'list_company_notes': {

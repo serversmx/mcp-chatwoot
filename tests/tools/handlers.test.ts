@@ -53,7 +53,7 @@ describe('Tool Handlers', () => {
         }],
       }],
     });
-    const result = await handleToolCall(client, 'search_contacts', { query: 'jane' });
+    const result = await handleToolCall(client, 'search_contacts', { query: 'jane', verbose: true });
     const text = (result.content[0] as { text: string }).text;
     expect(text).toContain('Jane Doe');
     expect(text).toContain('WhatsApp Support');

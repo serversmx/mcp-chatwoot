@@ -10,7 +10,7 @@ function textResult(content: string, isError = false): CallToolResult {
 }
 
 function jsonResult(data: unknown): CallToolResult {
-  return textResult(JSON.stringify(sanitizeResponse(data), null, 2));
+  return textResult(JSON.stringify(sanitizeResponse(data)));
 }
 
 function errorResult(error: unknown): CallToolResult {

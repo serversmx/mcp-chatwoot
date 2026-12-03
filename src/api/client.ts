@@ -254,9 +254,13 @@ export class ChatwootClient {
 
   // ─── Messages ────────────────────────────────────────────
 
-  async listMessages(conversationId: number, accountId?: number): Promise<unknown> {
+  async listMessages(
+    conversationId: number,
+    accountId?: number,
+    options: { before?: number; after?: number } = {},
+  ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/conversations/${conversationId}/messages`);
+    const res = await http.get(`/conversations/${conversationId}/messages`, { params: options });
     return res.data;
   }
 
