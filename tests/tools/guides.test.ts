@@ -34,4 +34,14 @@ describe('get_guide', () => {
   it('returns null for other tool names', () => {
     expect(handleGuideTool('list_inboxes', {})).toBeNull();
   });
+
+  it('cites real parameter names and paging caveats', () => {
+    const wf = textOf(handleGuideTool('get_guide', { topic: 'workflows' }));
+    expect(wf).toContain('search_contacts (query)');
+    expect(wf).not.toMatch(/search_contacts \(q\)/);
+    const pg = textOf(handleGuideTool('get_guide', { topic: 'pagination' }));
+    expect(pg).toContain('limited');
+    expect(pg).toContain('MCP_DEFAULT_VERBOSE');
+    expect(pg).toContain('Do NOT use limit');
+  });
 });

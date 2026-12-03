@@ -22,8 +22,13 @@ export function conversationSummary(value: unknown): unknown {
   const out = pick(value, [
     'id', 'status', 'priority', 'inbox_id', 'team_id', 'labels', 'unread_count',
     'created_at', 'last_activity_at', 'waiting_since', 'snoozed_until',
+    'can_reply', 'contact_last_seen_at', 'agent_last_seen_at',
   ]);
+  if (isObject(value.additional_attributes) && value.additional_attributes.mail_subject != null) {
+    out.mail_subject = value.additional_attributes.mail_subject;
+  }
   if (isObject(value.meta)) {
+    if (value.meta.channel != null) out.channel = value.meta.channel;
     if (isObject(value.meta.assignee)) out.assignee = pick(value.meta.assignee, ['id', 'name']);
     if (isObject(value.meta.sender)) out.contact = pick(value.meta.sender, ['id', 'name', 'email', 'phone_number']);
     if (out.team_id === undefined && isObject(value.meta.team) && value.meta.team.id != null) {
@@ -35,6 +40,10 @@ export function conversationSummary(value: unknown): unknown {
     ?? (Array.isArray(value.messages) ? value.messages.at(-1) : undefined);
   if (isObject(message)) {
     const summary = pick(message, ['id', 'message_type', 'created_at', 'content']);
+    if (typeof message.private === 'boolean') summary.private = message.private;
+    if (Array.isArray(message.attachments) && message.attachments.length > 0) {
+      summary.attachments_count = message.attachments.length;
+    }
     if (typeof summary.content === 'string') {
       const chars = Array.from(summary.content);
       if (chars.length > 280) summary.content = chars.slice(0, 279).join('') + '…';
@@ -49,9 +58,13 @@ export function contactSummary(value: unknown): unknown {
   if (!isObject(value) || value.id == null) return value;
   const out = pick(value, [
     'id', 'name', 'email', 'phone_number', 'identifier', 'availability_status',
-    'last_activity_at', 'created_at',
+    'last_activity_at', 'created_at', 'blocked',
   ]);
   customAttributes(value, out);
+  if (isObject(value.additional_attributes)) {
+    const attributes = pick(value.additional_attributes, ['company_name', 'city', 'country']);
+    if (Object.keys(attributes).length > 0) out.additional_attributes = attributes;
+  }
   if (Array.isArray(value.contact_inboxes)) {
     out.contact_inboxes = value.contact_inboxes.map((entry: unknown) => {
       if (!isObject(entry)) return entry;
@@ -68,7 +81,8 @@ export function contactSummary(value: unknown): unknown {
 export function inboxSummary(value: unknown): unknown {
   if (!isObject(value) || value.id == null) return value;
   return pick(value, [
-    'id', 'name', 'channel_type', 'phone_number', 'email', 'enable_auto_assignment',
+    'id', 'name', 'channel_type', 'inbox_identifier', 'provider', 'medium',
+    'phone_number', 'email', 'enable_auto_assignment',
     'greeting_enabled', 'working_hours_enabled', 'csat_survey_enabled', 'allow_messages_after_resolved',
   ]);
 }
@@ -78,16 +92,27 @@ export function responseView(data: unknown, view: SummaryView, verbose = false, 
   const project = { conversation: conversationSummary, contact: contactSummary, inbox: inboxSummary }[view];
   const cap = typeof limit === 'number' && Number.isFinite(limit)
     ? Math.max(1, Math.min(100, Math.floor(limit))) : undefined;
-  const seen = new WeakSet<object>();
+  function items(value: unknown[]): unknown[] {
+    const selected = cap === undefined ? value : value.slice(0, cap);
+    return verbose ? selected : selected.map(project);
+  }
+  function marker(value: unknown[]): JsonObject {
+    return cap !== undefined && value.length > cap
+      ? { limited: { returned: cap, of: value.length } } : {};
+  }
   function walk(value: unknown): unknown {
     if (Array.isArray(value)) {
-      const items = cap === undefined ? value : value.slice(0, cap);
-      return verbose ? items : items.map(project);
+      const limited = marker(value);
+      return limited.limited ? { payload: items(value), ...limited } : items(value);
     }
-    if (!isObject(value) || seen.has(value)) return value;
-    seen.add(value);
-    if (Array.isArray(value.payload)) return { ...value, payload: walk(value.payload) };
-    if (Array.isArray(value.data) || isObject(value.data)) return { ...value, data: walk(value.data) };
+    if (!isObject(value)) return value;
+    if (Array.isArray(value.payload)) {
+      return { ...value, payload: items(value.payload), ...marker(value.payload) };
+    }
+    if (Array.isArray(value.data)) {
+      return { ...value, data: items(value.data), ...marker(value.data) };
+    }
+    if (isObject(value.data)) return { ...value, data: walk(value.data) };
     return value;
   }
   return walk(data);

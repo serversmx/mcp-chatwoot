@@ -13,18 +13,18 @@ const accountIdProperty = {
 const listViewProperties = {
   verbose: {
     type: 'boolean',
-    description: 'Default false: compact summary. Set true for the full Chatwoot object (credentials are always removed).',
+    description: 'Defaults to MCP_DEFAULT_VERBOSE=true, otherwise false (compact summary). Set true for the full Chatwoot object (credentials are always removed).',
   },
   limit: {
     type: 'number', minimum: 1, maximum: 100,
-    description: 'Client-side cap on returned items from this page (1-100). Chatwoot page sizes are fixed; pagination counts are preserved.',
+    description: 'Cuts only returned items of the current page (1-100); no network saving. Meta counts remain the full totals. Do not use limit when paging through everything.',
   },
 };
 
 const CONVERSATION_FILTER_KEYS =
   'Standard keys: status, assignee_id, inbox_id, team_id, priority, display_id, campaign_id, labels, browser_language, conversation_language, country_code, referer, created_at, last_activity_at. Custom attribute keys are also accepted.';
 const CONTACT_FILTER_KEYS =
-  'Standard keys: name, email, phone_number, identifier, country_code, city, company, created_at, last_activity_at, blocked. Custom attribute keys are also accepted.';
+  'Standard keys: name, email, phone_number, identifier, country_code, city, company, created_at, last_activity_at, blocked, labels, referer. Custom attribute keys are also accepted.';
 
 function filterItemSchema(keysDescription: string) {
   return {
@@ -501,7 +501,7 @@ export const tools: Tool[] = [
   {
     name: 'filter_contacts',
     description:
-      'Filter contacts using advanced query conditions. Each filter has field, operator, and value.',
+      'Filter contacts using advanced query conditions. Each filter has attribute_key, operator, and value.',
     inputSchema: {
       type: 'object' as const,
       properties: {
@@ -510,7 +510,7 @@ export const tools: Tool[] = [
           type: 'array',
           items: filterItemSchema(CONTACT_FILTER_KEYS),
           description:
-            'Array of filter objects with field, filter_operator, and values (e.g., [{"attribute_key":"city","filter_operator":"equal_to","values":["Paris"]}])',
+            'Array of filter objects with attribute_key, filter_operator, and values (e.g., [{"attribute_key":"city","filter_operator":"equal_to","values":["Paris"]}])',
         },
         page: { type: 'number', description: 'Page number (default: 1)' },
         ...accountIdProperty,

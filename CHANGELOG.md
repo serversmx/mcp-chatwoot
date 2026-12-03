@@ -3,13 +3,14 @@
 ## [Unreleased] — planned 0.8.0
 
 ### Changed
-- **List tools return a compact summary by default** (≈ 75–94 % fewer tokens): `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts`, `list_inboxes`. Pagination meta is preserved. Pass `verbose: true` for the full Chatwoot object. **This changes the default response shape**: clients that read fields such as `messages`, `contact_inboxes[].inbox` or `working_hours` must pass `verbose: true`.
+- **BREAKING — list tools return a compact summary by default** (≈ 73–93 % fewer tokens; `list_conversations` 32.7k → 4.4k tokens for 25 conversations): `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts`, `list_inboxes`. Pagination meta is preserved. Pass `verbose: true` for the full Chatwoot object. **This changes the default response shape**: clients that read fields such as `messages`, `meta.sender`, `contact_inboxes[].inbox` or `working_hours` must pass `verbose: true`, or set the new `MCP_DEFAULT_VERBOSE=true` to keep the 0.7.x output. `limit` marks truncated pages with a `limited` field.
 - All tool responses are compact JSON (no indentation), in every bucket.
 - `filter_conversations`, `filter_contacts` and `filter_company_conversations` now document the filter item schema (`attribute_key`, `filter_operator` enum, `values`, `query_operator` enum).
 
 ### Added
 - `get_guide`: short read-only usage guides (multi-account, filters, pagination, reports, safe mode, workflows).
-- `count_conversations`: conversation counts grouped by status, inbox or age, read from response meta without paging.
+- `count_conversations`: conversation counts grouped by status (optionally per inbox), inbox or age in calendar days, read from Chatwoot meta counts without downloading conversations. Flags inconsistent bucket sums.
+- `MCP_DEFAULT_VERBOSE` env var.
 - `limit` on the list tools above; `before`/`after` message paging on `list_messages`.
 - 100 core tools, 156 in total.
 

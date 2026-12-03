@@ -19,13 +19,14 @@ Examples:
 [{"attribute_key":"status","filter_operator":"equal_to","values":["open"],"query_operator":"AND"},{"attribute_key":"inbox_id","filter_operator":"equal_to","values":[3]}]
 [{"attribute_key":"last_activity_at","filter_operator":"days_before","values":[7]}]
 [{"attribute_key":"email","filter_operator":"contains","values":["@acme.com"]}]
-filter_conversations also accepts sort_by (default last_activity_at_desc).`,
+list_conversations and filter_conversations accept sort_by (default last_activity_at_desc).`,
 
   pagination: `List and filter tools return one page per call; use page (1-based).
 - Page sizes are fixed by Chatwoot and cannot be changed: 25 conversations per page, 15 contacts per page (other lists differ).
 - Responses include meta counts (e.g. all_count) so you can know the total without paging. To only count, read meta and stop; for per-status or per-inbox totals use get_conversation_counts or count_conversations.
-- Keep fetching only while the page returned a full page and you still need more items.
-- Use limit (where a tool supports it) to cap how many items come back, and prefer the default compact summary over verbose: true.
+- The end is reached when a page has fewer items than the fixed page size, or when meta counts say so.
+- limit only cuts the items returned from one page (a truncated page has a "limited" field); meta counts stay full totals. Do NOT use limit when paging through everything.
+- Lists return a compact summary by default; verbose: true returns full objects (MCP_DEFAULT_VERBOSE=true makes verbose the default). Use verbose only when needed.
 - list_messages pages backwards: pass before=<message_id> to get older messages (after=<message_id> for newer ones) instead of re-reading the entire thread.
 - Narrow with filters (status, inbox, labels) before paging through everything.`,
 
@@ -45,10 +46,10 @@ filter_conversations also accepts sort_by (default last_activity_at_desc).`,
 - Credential fields (access_token, pubsub_token, secret, api_key, provider_config, channel passwords and similar) are ALWAYS stripped from every response, in any mode.
 - If an action is blocked, tell the user instead of looking for a workaround.`,
 
-  workflows: `Start with the compact summary; use verbose: true only when you need the full object.
-1. Triage open conversations: count_conversations (group_by status) -> list_conversations or filter_conversations (status open, sort_by waiting_since_asc) -> get_conversation for the ones that matter.
+  workflows: `Start with the compact summary; use verbose: true (or MCP_DEFAULT_VERBOSE=true) only when you need the full object.
+1. Triage open conversations: count_conversations (group_by status) -> filter_conversations (status open, sort_by waiting_since_asc) -> get_conversation for the ones that matter.
 2. Read then reply: get_conversation -> list_messages (before=<id> for older) -> send_message (private notes: private true) -> update_conversation_status or assign_conversation if needed.
-3. Find a contact and its history: search_contacts (q) or filter_contacts -> get_contact -> get_contact_conversations -> list_messages.
+3. Find a contact and its history: search_contacts (query) or filter_contacts -> get_contact -> get_contact_conversations -> list_messages.
 4. Daily report: get_report_summary (since = start of day, until = now, type account) -> count_conversations (group_by age) for the backlog -> filter_conversations with days_before to list stale ones.
 5. Inbox health: count_conversations (group_by inbox, status open) -> filter_conversations for the busiest inbox.
 6. Multi-account sweep: get_profile -> repeat the flow per account_id.

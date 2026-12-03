@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import nock from 'nock';
 import { ChatwootClient } from '../../src/api/client.js';
 import { handleToolCall } from '../../src/tools/handlers.js';
@@ -40,6 +40,7 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   const pending = nock.pendingMocks();
   nock.cleanAll();
   expect(pending).toEqual([]);
@@ -64,7 +65,7 @@ describe('compact read views', () => {
             id: 1, status: 'open', inbox_id: 5, labels: ['vip'], unread_count: 0,
             created_at: 100, last_activity_at: 123, team_id: 3,
             assignee: { id: 2, name: 'Agent' }, contact: { id: 9, name: 'Jane', email: 'jane@example.com' },
-            last_message: { id: 44, message_type: 0, created_at: 123, content: 'x'.repeat(279) + '…' },
+            last_message: { id: 44, message_type: 0, created_at: 123, content: 'x'.repeat(279) + '…', attachments_count: 1 },
             custom_attributes: { plan: 'pro' },
           });
         }
@@ -93,6 +94,7 @@ describe('compact read views', () => {
       const { data } = await call('list_conversations', { verbose, limit: 1 });
       expect(data.data.meta).toEqual(meta);
       expect(data.data.payload).toHaveLength(1);
+      expect(data.data.limited).toEqual({ returned: 1, of: 2 });
     });
   }
 
@@ -113,6 +115,7 @@ describe('compact read views', () => {
       const { data } = await call(name, { company_id: 4, contact_id: 9, query: 'jane', q: 'jane', filters: [], limit: 1 });
       expect(data.meta).toEqual(meta);
       expect(data.payload).toHaveLength(1);
+      expect(data.limited).toEqual({ returned: 1, of: 2 });
       expect(data.payload[0]).toEqual(isContact ? {
         id: 9, name: 'Jane', email: 'jane@example.com', identifier: 'jane',
         availability_status: 'offline', last_activity_at: 123, created_at: 100,
@@ -121,9 +124,40 @@ describe('compact read views', () => {
         id: 1, status: 'open', inbox_id: 5, labels: ['vip'], unread_count: 0,
         created_at: 100, last_activity_at: 123, team_id: 3,
         assignee: { id: 2, name: 'Agent' }, contact: { id: 9, name: 'Jane', email: 'jane@example.com' },
-        last_message: { id: 44, message_type: 0, created_at: 123, content: 'x'.repeat(279) + '…' },
+        last_message: { id: 44, message_type: 0, created_at: 123, content: 'x'.repeat(279) + '…', attachments_count: 1 },
         custom_attributes: { plan: 'pro' },
       });
+    });
+  }
+
+  for (const verbose of [undefined, false, 'invalid']) {
+    it(`resolves MCP_DEFAULT_VERBOSE with verbose=${String(verbose)} and redacts credentials`, async () => {
+      vi.stubEnv('MCP_DEFAULT_VERBOSE', 'true');
+      nock(`${baseUrl}/api/v1/accounts/1`).get('/inboxes').reply(200, { payload: [inbox] });
+      const { data, text } = await call('list_inboxes', { verbose });
+      expect(data.payload[0].working_hours).toEqual(verbose === false ? undefined : inbox.working_hours);
+      expect(text).not.toMatch(/CREDENTIAL|provider_config|hmac_token|"secret"/);
+      expect(data).not.toHaveProperty('limited');
+    });
+  }
+
+  for (const limit of ['1', 1]) {
+    it(`limits the current page with ${typeof limit} input`, async () => {
+      nock(`${baseUrl}/api/v1/accounts/1`).get('/contacts').query(true).reply(200, { meta, payload: [contact, contact] });
+      const { data } = await call('list_contacts', { limit });
+      expect(data.payload).toHaveLength(1);
+      expect(data.limited).toEqual({ returned: 1, of: 2 });
+      expect(data.meta).toEqual(meta);
+    });
+  }
+
+  for (const limit of [undefined, 'invalid', '', ' ', false, null, {}, 'Infinity', 'NaN', '2', 3]) {
+    it(`omits the marker without truncation for limit=${JSON.stringify(limit)}`, async () => {
+      nock(`${baseUrl}/api/v1/accounts/1`).get('/contacts').query(true).reply(200, { meta, payload: [contact, contact] });
+      const { data } = await call('list_contacts', { limit });
+      expect(data.payload).toHaveLength(2);
+      expect(data).not.toHaveProperty('limited');
+      expect(data.meta).toEqual(meta);
     });
   }
 
@@ -178,7 +212,7 @@ describe('defensive pure projections', () => {
   it('supports bare arrays, data arrays, payload envelopes and nested data envelopes', () => {
     const item = { id: 1, name: 'Support', working_hours: ['large'] };
     const summary = { id: 1, name: 'Support' };
-    expect(responseView([item, item], 'inbox', false, 1)).toEqual([summary]);
+    expect(responseView([item, item], 'inbox', false, 1)).toEqual({ payload: [summary], limited: { returned: 1, of: 2 } });
     expect(responseView({ data: [item], meta }, 'inbox')).toEqual({ data: [summary], meta });
     expect(responseView({ payload: [item], meta }, 'inbox')).toEqual({ payload: [summary], meta });
     expect(responseView({ data: { payload: [item], meta } }, 'inbox')).toEqual({ data: { payload: [summary], meta } });
@@ -188,6 +222,33 @@ describe('defensive pure projections', () => {
     expect(conversationSummary({ id: 1, messages: [{ id: 3 }, { id: 4, content: 'hi' }], custom_attributes: {}, unread_count: 0 })).toEqual({ id: 1, unread_count: 0, last_message: { id: 4, content: 'hi' } });
     expect(contactSummary({ id: 1, custom_attributes: {}, email: null })).toEqual({ id: 1 });
     expect(conversationSummary({ id: 1, messages: 'unexpected', last_non_activity_message: [] })).toEqual({ id: 1 });
+  });
+
+  it('keeps channel identifiers and contact context without extra attributes', () => {
+    expect(inboxSummary({ id: 1, inbox_identifier: 'public-id', provider: 'whatsapp', medium: 'sms', provider_config: credentials })).toEqual({
+      id: 1, inbox_identifier: 'public-id', provider: 'whatsapp', medium: 'sms',
+    });
+    expect(contactSummary({ id: 2, blocked: false, additional_attributes: {
+      company_name: 'Convo', city: 'Mexico City', country: 'Mexico', biography: 'large', secret: 'CREDENTIAL',
+    } })).toEqual({ id: 2, blocked: false, additional_attributes: { company_name: 'Convo', city: 'Mexico City', country: 'Mexico' } });
+    expect(contactSummary({ id: 2, blocked: true, additional_attributes: { biography: 'large', city: null } })).toEqual({ id: 2, blocked: true });
+  });
+
+  it('keeps reply context, subject, internal notes and attachment-only messages', () => {
+    expect(conversationSummary({ id: 1, can_reply: false, contact_last_seen_at: 0, agent_last_seen_at: 123,
+      meta: { channel: 'Channel::Email' }, additional_attributes: { mail_subject: 'Help', other: 'large' },
+      messages: [{ id: 4, private: true, attachments: [{}, {}] }],
+    })).toEqual({ id: 1, can_reply: false, contact_last_seen_at: 0, agent_last_seen_at: 123,
+      channel: 'Channel::Email', mail_subject: 'Help', last_message: { id: 4, private: true, attachments_count: 2 },
+    });
+    expect(conversationSummary({ id: 1, messages: [{ private: false, attachments: [] }] })).toEqual({ id: 1, last_message: { private: false } });
+    expect(conversationSummary({ id: 1, meta: null, additional_attributes: [], messages: [{ private: 'invalid', attachments: {} }] })).toEqual({ id: 1, last_message: {} });
+  });
+
+  it('marks truncated data arrays next to data without altering metadata', () => {
+    expect(responseView({ data: [{ id: 1 }, { id: 2 }], meta }, 'contact', true, 1)).toEqual({
+      data: [{ id: 1 }], meta, limited: { returned: 1, of: 2 },
+    });
   });
 
   it('truncates Unicode without splitting code points and only adds ellipsis when needed', () => {

@@ -21,10 +21,10 @@ export const aggregateTools: Tool[] = [
     name: 'count_conversations',
     description:
       'Count conversations grouped by status, inbox or age, reading only response meta counts (never pages through conversations). ' +
-      'group_by=status: open/pending/snoozed/resolved totals. ' +
-      'group_by=inbox: count per inbox for the given status (default open). ' +
+      'group_by=status: open/pending/snoozed/resolved totals (optionally limited to inbox_id). ' +
+      'group_by=inbox: count per inbox for the given status (default open), via the meta endpoint. ' +
       'group_by=age: buckets by last_activity_at for the given status (default open): <1d, 1-3d, 3-7d, >7d. ' +
-      'Bucket math: total minus "inactive more than N days" (filter days_before N) gives the newer side; e.g. 1-3d = older_than_1d - older_than_3d. ' +
+      'Bucket math: counts come from filter days_before N (N calendar days, compared by DATE in the Chatwoot server timezone, not rolling 24h windows); e.g. 1-3d = older_than_1d - older_than_3d. If buckets are negative or do not sum to total (separate queries), the output has consistent:false. ' +
       'Read-only.',
     inputSchema: {
       type: 'object' as const,
@@ -60,12 +60,17 @@ function asRecord(v: unknown): Record<string, unknown> | undefined {
   return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : undefined;
 }
 
-/** Reads all_count from `{meta}` or `{data:{meta}}`; returns 0 when absent. */
+class ShapeError extends Error {}
+
+/** Reads all_count from `{meta}` or `{data:{meta}}`; throws when absent. */
 function allCount(res: unknown): number {
   const r = asRecord(res);
   const meta = asRecord(r?.meta) ?? asRecord(asRecord(r?.data)?.meta);
   const n = meta?.all_count;
-  return typeof n === 'number' ? n : 0;
+  if (typeof n !== 'number') {
+    throw new ShapeError('unexpected response shape from Chatwoot: meta.all_count is missing');
+  }
+  return n;
 }
 
 function textResult(content: string, isError = false): CallToolResult {
@@ -105,12 +110,13 @@ export async function handleAggregateTool(
     const inboxId = args.inbox_id as number | undefined;
 
     if (groupBy === 'status') {
-      const counts: Bucket[] = [];
-      for (const s of STATUSES) {
-        counts.push({ key: s, count: allCount(await client.getConversationCounts(s, accountId)) });
-      }
+      const opts = inboxId !== undefined ? { inbox_id: inboxId } : {};
+      const results = await Promise.all(
+        STATUSES.map((s) => client.getConversationCounts(s, accountId, opts)),
+      );
+      const counts: Bucket[] = STATUSES.map((s, i) => ({ key: s, count: allCount(results[i]) }));
       const total = counts.reduce((a, b) => a + b.count, 0);
-      return compact({ group_by: 'status', counts, total });
+      return compact({ group_by: 'status', ...(inboxId !== undefined ? { inbox_id: inboxId } : {}), counts, total });
     }
 
     if (groupBy === 'inbox') {
@@ -120,43 +126,60 @@ export async function handleAggregateTool(
         .map((i) => asRecord(i))
         .filter((i): i is Record<string, unknown> => i !== undefined && typeof i.id === 'number')
         .filter((i) => inboxId === undefined || i.id === inboxId);
-      const counts: Bucket[] = [];
-      for (const inbox of inboxes) {
-        const r = await client.listConversations(
-          { status, inbox_id: inbox.id as number, page: 1 },
-          accountId,
-        );
-        counts.push({
-          key: String(inbox.id),
-          label: typeof inbox.name === 'string' ? inbox.name : undefined,
-          count: allCount(r),
-        });
-      }
+      // ConversationFinder accepts status=all; omitting status would default to open.
+      const metaStatus = status;
+      const results = await Promise.all(
+        inboxes.map((i) =>
+          client.getConversationCounts(metaStatus, accountId, { inbox_id: i.id as number }),
+        ),
+      );
+      const counts: Bucket[] = inboxes.map((inbox, i) => ({
+        key: String(inbox.id),
+        label: typeof inbox.name === 'string' ? inbox.name : undefined,
+        count: allCount(results[i]),
+      }));
       const total = counts.reduce((a, b) => a + b.count, 0);
       return compact({ group_by: 'inbox', status, counts, total });
     }
 
     if (groupBy === 'age') {
-      const total = allCount(await client.filterConversations(filtersFor(status, inboxId), 1, accountId));
-      const older: number[] = [];
-      for (const d of AGE_EDGES) {
-        const f = filtersFor(status, inboxId, [
-          { attribute_key: 'last_activity_at', filter_operator: 'days_before', values: [d * DAY] },
-        ]);
-        older.push(allCount(await client.filterConversations(f, 1, accountId)));
-      }
-      const [o1, o3, o7] = older;
-      const counts: Bucket[] = [
-        { key: '<1d', count: Math.max(total - o1, 0) },
-        { key: '1-3d', count: Math.max(o1 - o3, 0) },
-        { key: '3-7d', count: Math.max(o3 - o7, 0) },
-        { key: '>7d', count: o7 },
+      const queries = [
+        filtersFor(status, inboxId),
+        ...AGE_EDGES.map((d) =>
+          filtersFor(status, inboxId, [
+            { attribute_key: 'last_activity_at', filter_operator: 'days_before', values: [d * DAY] },
+          ]),
+        ),
       ];
-      return compact({ group_by: 'age', status, counts, total });
+      const results = await Promise.all(queries.map((f) => client.filterConversations(f, 1, accountId)));
+      const [total, o1, o3, o7] = results.map(allCount);
+      const counts: Bucket[] = [
+        { key: '<1d', label: 'active today/yesterday (0-1 calendar days)', count: total - o1 },
+        { key: '1-3d', label: 'last active 1-3 calendar days ago', count: o1 - o3 },
+        { key: '3-7d', label: 'last active 3-7 calendar days ago', count: o3 - o7 },
+        { key: '>7d', label: 'last active more than 7 calendar days ago', count: o7 },
+      ];
+      const sum = counts.reduce((a, b) => a + b.count, 0);
+      const consistent = counts.every((c) => c.count >= 0) && sum === total;
+      return compact({
+        group_by: 'age',
+        status,
+        counts,
+        total,
+        ...(consistent
+          ? {}
+          : {
+              consistent: false,
+              inconsistency_note:
+                'Buckets are negative or do not sum to total: counts come from separate queries run at slightly different moments. Retry or treat as approximate.',
+            }),
+        note: 'Buckets use calendar dates in the Chatwoot server timezone (days_before), not rolling 24h windows.',
+      });
     }
 
     return textResult('group_by must be one of: status, inbox, age.', true);
   } catch (error) {
+    if (error instanceof ShapeError) return textResult(`Error: ${error.message}`, true);
     if (error instanceof ChatwootApiError) {
       return textResult(`Chatwoot API Error (${error.statusCode}): ${error.message}`, true);
     }

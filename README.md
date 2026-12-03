@@ -8,7 +8,7 @@
 [![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/serversmx/mcp-chatwoot/pkgs/container/mcp-chatwoot)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2)](https://modelcontextprotocol.io)
 [![Tools](https://img.shields.io/badge/tools-156-orange)](#buckets-overview)
-[![Tests](https://img.shields.io/badge/tests-357%20passing-success)](#development)
+[![Tests](https://img.shields.io/badge/tests-381%20passing-success)](#development)
 
 MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) — manage conversations, contacts, messages, agents, teams, and more through AI tools.
 
@@ -22,7 +22,7 @@ MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) �
 - **Docker ready**: Multi-stage build with health checks
 - **Session management**: Multi-session HTTP with automatic cleanup
 - **Safe mode**: Block destructive operations at both Application and Platform API levels
-- **Tested**: Vitest + nock with 357 tests, run in CI on Node 20 and 22
+- **Tested**: Vitest + nock with 381 tests, run in CI on Node 20 and 22
 
 ### Buckets Overview
 
@@ -250,16 +250,20 @@ claude mcp add --transport http chatwoot https://your-host/mcp \
 | `MCP_PLATFORM_SAFE_MODE` | No | `true` | Block Platform API writes/deletes |
 | `MCP_ENABLE_ENTERPRISE` | No | `false` | Enable Enterprise/Niche tools (8) |
 | `MCP_ENABLE_HELP_CENTER` | No | `false` | Enable Help Center tools (19) |
+| `MCP_DEFAULT_VERBOSE` | No | `false` | Make list tools return the full Chatwoot object unless a call passes `verbose: false` |
+
+## Compact responses
+
+List tools return a **compact summary by default** to save tokens: `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts` and `list_inboxes`. A conversation keeps its id, status, priority, inbox, team, channel, assignee, contact, labels, `can_reply`, timestamps and a 280-character excerpt of the last message (with `private` and an attachment count). Pass `verbose: true` to get the full Chatwoot object, or set `MCP_DEFAULT_VERBOSE=true` to keep full objects as the default. `limit` caps the items returned from a page; when it cuts, the response says so in a `limited` field and the `meta` counts stay the full totals. `list_messages` accepts `before`/`after` (message ID) to page through long conversations. All responses are compact JSON (no indentation).
+
+Measured on a real account (≈ tokens, 25 conversations per page): `list_conversations` 32.7k → 4.4k, `filter_conversations` 16.8k → 2.3k, `list_contacts` 5.6k → 1.5k, `list_inboxes` 3.8k → 0.3k. Even with `verbose: true`, compact JSON saves about 35 %.
+
+> **Breaking change in 0.8.0:** if you relied on fields that are now only in the full object (for example `messages`, `meta.sender`, `contact_inboxes[].inbox` or `working_hours`), pass `verbose: true` or set `MCP_DEFAULT_VERBOSE=true`.
+
+Two helper tools reduce round trips: `get_guide` returns short usage guides, and `count_conversations` returns counts by status, inbox or age (calendar days) from Chatwoot's meta counts, without downloading conversations.
 
 ## Safety
 
-### Compact responses
-
-List tools return a **compact summary by default** to save tokens: `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts` and `list_inboxes`. A conversation keeps its id, status, priority, inbox, team, assignee, contact, labels, timestamps and a 280-character excerpt of the last message. Pass `verbose: true` to get the full Chatwoot object, and `limit` to cap the items returned from a page. `list_messages` accepts `before`/`after` (message ID) to page through long conversations. All responses are compact JSON (no indentation).
-
-Measured on a real account (≈ tokens, 25 conversations per page): `list_conversations` 32.7k → 3.6k, `filter_conversations` 16.8k → 1.9k, `list_contacts` 5.6k → 1.4k, `list_inboxes` 3.8k → 0.2k.
-
-> **Behavior change in 0.8.0:** if you relied on fields that are now only in the full object (for example `messages`, `contact_inboxes[].inbox` or `working_hours`), pass `verbose: true`.
 
 ### Credential filtering
 
@@ -288,6 +292,8 @@ src/
 ├── tools/
 │   ├── definitions.ts    # Core tool schemas (100 tools)
 │   ├── handlers.ts       # Core tool execution handlers
+│   ├── guides.ts         # get_guide usage guides
+│   ├── aggregates.ts     # count_conversations
 │   ├── public/           # Public API bucket
 │   ├── platform/         # Platform API bucket
 │   ├── enterprise/       # Enterprise/Niche bucket
@@ -296,6 +302,7 @@ src/
     ├── config.ts         # Environment configuration
     ├── logger.ts         # Structured logging (stderr)
     ├── sanitize.ts       # Strips credentials from tool responses
+    ├── views.ts          # Compact summary views for list tools
     └── version.ts        # Server version, read from package.json
 ```
 
