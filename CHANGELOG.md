@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — planned 0.8.0
+## [0.8.0] — 2026-12-02
 
 ### Changed
 - **BREAKING — list tools return a compact summary by default** (≈ 73–93 % fewer tokens; `list_conversations` 32.7k → 4.4k tokens for 25 conversations): `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts`, `list_inboxes`. Pagination meta is preserved. Pass `verbose: true` for the full Chatwoot object. **This changes the default response shape**: clients that read fields such as `messages`, `meta.sender`, `contact_inboxes[].inbox` or `working_hours` must pass `verbose: true`, or set the new `MCP_DEFAULT_VERBOSE=true` to keep the 0.7.x output. `limit` marks truncated pages with a `limited` field.
