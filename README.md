@@ -7,14 +7,14 @@
 [![Docker](https://img.shields.io/github/actions/workflow/status/serversmx/mcp-chatwoot/docker-publish.yml?label=docker&logo=docker)](https://github.com/serversmx/mcp-chatwoot/actions/workflows/docker-publish.yml)
 [![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/serversmx/mcp-chatwoot/pkgs/container/mcp-chatwoot)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2)](https://modelcontextprotocol.io)
-[![Tools](https://img.shields.io/badge/tools-154-orange)](#buckets-overview)
-[![Tests](https://img.shields.io/badge/tests-313%20passing-success)](#development)
+[![Tools](https://img.shields.io/badge/tools-156-orange)](#buckets-overview)
+[![Tests](https://img.shields.io/badge/tests-357%20passing-success)](#development)
 
 MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) — manage conversations, contacts, messages, agents, teams, and more through AI tools.
 
 ## Features
 
-- **154 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
+- **156 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
 - **Modular buckets**: Each API group is opt-in with environment flags
 - **Multi-account**: All tools accept an optional `account_id` to target any account
 - **Dual transport**: STDIO (Claude Desktop, Claude Code) and Streamable HTTP at `/mcp` (remote access)
@@ -22,23 +22,24 @@ MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) �
 - **Docker ready**: Multi-stage build with health checks
 - **Session management**: Multi-session HTTP with automatic cleanup
 - **Safe mode**: Block destructive operations at both Application and Platform API levels
-- **Tested**: Vitest + nock with 313 tests, run in CI on Node 20 and 22
+- **Tested**: Vitest + nock with 357 tests, run in CI on Node 20 and 22
 
 ### Buckets Overview
 
 | Bucket | Tools | Enable Flag | Auth | Safe Mode |
 |--------|------:|-------------|------|-----------|
-| **Core** | 98 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
+| **Core** | 100 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
 | **Public** | 12 | `MCP_ENABLE_PUBLIC_API=true` | `inbox_identifier` | N/A |
 | **Platform** | 17 | `MCP_ENABLE_PLATFORM_API=true` | `CHATWOOT_PLATFORM_API_TOKEN` | `MCP_PLATFORM_SAFE_MODE` (11 blocked) |
 | **Enterprise** | 8 | `MCP_ENABLE_ENTERPRISE=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
 | **Help Center** | 19 | `MCP_ENABLE_HELP_CENTER=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (5 blocked) |
 
-### Core Tools (98 — always enabled)
+### Core Tools (100 — always enabled)
 
 | Category | Tools |
 |----------|-------|
 | **Health** | `chatwoot_health` |
+| **Guides & aggregates** | `get_guide` (short usage guides: multi-account, filters, pagination, reports, safe mode, workflows), `count_conversations` (counts by status, inbox or age from response meta) |
 | **Contacts** | `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact`, `search_contacts`, `filter_contacts`, `get_contact_conversations`, `merge_contacts`, `get_contactable_inboxes` |
 | **Contact Labels** | `get_contact_labels`, `add_labels_to_contact` |
 | **Conversations** | `list_conversations` (supports `sort_by`), `get_conversation`, `create_conversation`, `update_conversation_status`, `assign_conversation`, `add_labels_to_conversation`, `get_conversation_labels`, `set_conversation_priority`, `get_conversation_counts`, `filter_conversations` (supports `sort_by`), `set_conversation_custom_attributes`, `delete_conversation_custom_attributes`, `get_conversation_unread_counts` |
@@ -252,9 +253,17 @@ claude mcp add --transport http chatwoot https://your-host/mcp \
 
 ## Safety
 
+### Compact responses
+
+List tools return a **compact summary by default** to save tokens: `list_conversations`, `filter_conversations`, `get_contact_conversations`, `list_company_conversations`, `filter_company_conversations`, `list_contacts`, `search_contacts`, `filter_contacts`, `list_company_contacts`, `search_company_contacts` and `list_inboxes`. A conversation keeps its id, status, priority, inbox, team, assignee, contact, labels, timestamps and a 280-character excerpt of the last message. Pass `verbose: true` to get the full Chatwoot object, and `limit` to cap the items returned from a page. `list_messages` accepts `before`/`after` (message ID) to page through long conversations. All responses are compact JSON (no indentation).
+
+Measured on a real account (≈ tokens, 25 conversations per page): `list_conversations` 32.7k → 3.6k, `filter_conversations` 16.8k → 1.9k, `list_contacts` 5.6k → 1.4k, `list_inboxes` 3.8k → 0.2k.
+
+> **Behavior change in 0.8.0:** if you relied on fields that are now only in the full object (for example `messages`, `contact_inboxes[].inbox` or `working_hours`), pass `verbose: true`.
+
 ### Credential filtering
 
-Every JSON tool response, in all buckets, passes through a sanitizer before it reaches the model. These keys are removed at any depth: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token` and `pubsub_token` (see `src/utils/sanitize.ts`). This means, for example, that `get_profile` never returns your API token, and `list_inboxes` and `list_webhooks` never return channel or webhook secrets. Get credentials from the Chatwoot dashboard instead.
+Every JSON tool response, in all buckets, passes through a sanitizer before it reaches the model. These keys are removed at any depth, in both the compact and the `verbose` views: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token` and `pubsub_token` (see `src/utils/sanitize.ts`). This means, for example, that `get_profile` never returns your API token, and `list_inboxes` and `list_webhooks` never return channel or webhook secrets. Get credentials from the Chatwoot dashboard instead.
 
 ### Application API Safe Mode
 
@@ -272,12 +281,12 @@ src/
 ├── server.ts             # MCP Server (STDIO transport)
 ├── http-server.ts        # HTTP/SSE server with session management
 ├── api/
-│   ├── client.ts         # Application API client (98 + Enterprise + Help Center)
+│   ├── client.ts         # Application API client (Core + Enterprise + Help Center)
 │   ├── public-client.ts  # Public/Client API client
 │   ├── platform-client.ts # Platform API client
 │   └── types.ts          # TypeScript interfaces
 ├── tools/
-│   ├── definitions.ts    # Core tool schemas (98 tools)
+│   ├── definitions.ts    # Core tool schemas (100 tools)
 │   ├── handlers.ts       # Core tool execution handlers
 │   ├── public/           # Public API bucket
 │   ├── platform/         # Platform API bucket

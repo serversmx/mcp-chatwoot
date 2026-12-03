@@ -1,4 +1,6 @@
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { guideTools } from './guides.js';
+import { aggregateTools } from './aggregates.js';
 
 const accountIdProperty = {
   account_id: {
@@ -19,22 +21,26 @@ const listViewProperties = {
   },
 };
 
-const filterItemSchema = {
-  type: 'object',
-  properties: {
-    attribute_key: {
-      type: 'string',
-      description: 'Standard keys: status, assignee_id, inbox_id, team_id, priority, display_id, campaign_id, labels, browser_language, conversation_language, country_code, referer, created_at, last_activity_at. Custom attribute keys are also accepted.',
+const CONVERSATION_FILTER_KEYS =
+  'Standard keys: status, assignee_id, inbox_id, team_id, priority, display_id, campaign_id, labels, browser_language, conversation_language, country_code, referer, created_at, last_activity_at. Custom attribute keys are also accepted.';
+const CONTACT_FILTER_KEYS =
+  'Standard keys: name, email, phone_number, identifier, country_code, city, company, created_at, last_activity_at, blocked. Custom attribute keys are also accepted.';
+
+function filterItemSchema(keysDescription: string) {
+  return {
+    type: 'object',
+    properties: {
+      attribute_key: { type: 'string', description: keysDescription },
+      filter_operator: {
+        type: 'string',
+        enum: ['equal_to', 'not_equal_to', 'contains', 'does_not_contain', 'is_present', 'is_not_present', 'is_greater_than', 'is_less_than', 'days_before', 'starts_with'],
+      },
+      values: { type: 'array', items: {} },
+      query_operator: { type: 'string', enum: ['AND', 'OR'], description: 'Join to the next filter; omit on the last filter.' },
     },
-    filter_operator: {
-      type: 'string',
-      enum: ['equal_to', 'not_equal_to', 'contains', 'does_not_contain', 'is_present', 'is_not_present', 'is_greater_than', 'is_less_than', 'days_before', 'starts_with'],
-    },
-    values: { type: 'array', items: {} },
-    query_operator: { type: 'string', enum: ['AND', 'OR'], description: 'Join to the next filter; omit on the last filter.' },
-  },
-  required: ['attribute_key', 'filter_operator', 'values'],
-};
+    required: ['attribute_key', 'filter_operator', 'values'],
+  };
+}
 
 const SORT_BY_VALUES = [
   'last_activity_at_asc',
@@ -502,7 +508,7 @@ export const tools: Tool[] = [
         ...listViewProperties,
         filters: {
           type: 'array',
-          items: filterItemSchema,
+          items: filterItemSchema(CONTACT_FILTER_KEYS),
           description:
             'Array of filter objects with field, filter_operator, and values (e.g., [{"attribute_key":"city","filter_operator":"equal_to","values":["Paris"]}])',
         },
@@ -1055,7 +1061,7 @@ export const tools: Tool[] = [
         ...listViewProperties,
         filters: {
           type: 'array',
-          items: filterItemSchema,
+          items: filterItemSchema(CONVERSATION_FILTER_KEYS),
           description:
             'Array of filter objects (e.g., [{"attribute_key":"status","filter_operator":"equal_to","values":["open"],"query_operator":"AND"}])',
         },
@@ -1650,7 +1656,7 @@ export const tools: Tool[] = [
       properties: {
         ...listViewProperties,
         company_id: { type: 'number', description: 'The company ID' },
-        filters: { type: 'array', items: filterItemSchema, description: 'Array of filter objects (attribute_key, filter_operator, values, query_operator)' },
+        filters: { type: 'array', items: filterItemSchema(CONVERSATION_FILTER_KEYS), description: 'Array of filter objects (attribute_key, filter_operator, values, query_operator)' },
         page: { type: 'number', description: 'Page number (default: 1)' },
         sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.', enum: SORT_BY_VALUES },
         ...accountIdProperty,
@@ -1673,4 +1679,6 @@ export const tools: Tool[] = [
       required: ['company_id'],
     },
   },
+  ...guideTools,
+  ...aggregateTools,
 ];

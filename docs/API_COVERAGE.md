@@ -12,7 +12,7 @@ Last updated: 2026-12-02
 | Tools (v0.3.0) | 59 |
 | Tools (v0.4.0) | 68 |
 | Tools (v0.5.0) | 81 |
-| Tools (v0.7.0) | 98 |
+| Tools (v0.8.0) | 100 |
 | Resources covered | 21 |
 | Endpoints excluded | ~11 (see Exclusions) |
 

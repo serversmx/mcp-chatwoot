@@ -3,6 +3,8 @@ import { ChatwootClient, ChatwootApiError } from '../api/client.js';
 import { logger } from '../utils/logger.js';
 import { sanitizeResponse } from '../utils/sanitize.js';
 import { responseView } from '../utils/views.js';
+import { handleGuideTool } from './guides.js';
+import { handleAggregateTool } from './aggregates.js';
 
 type ToolArgs = Record<string, unknown>;
 
@@ -896,7 +898,12 @@ async function dispatch(
       return jsonResult(data);
     }
 
-    default:
+    default: {
+      const guide = handleGuideTool(toolName, args);
+      if (guide) return guide;
+      const aggregate = await handleAggregateTool(client, toolName, args);
+      if (aggregate) return aggregate;
       return textResult(`Unknown tool: ${toolName}`, true);
+    }
   }
 }
