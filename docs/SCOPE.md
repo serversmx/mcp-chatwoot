@@ -2,11 +2,11 @@
 
 ## What This Project Covers
 
-### API Coverage (5 Buckets, 154 Tools)
+### API Coverage (5 Buckets, 156 Tools)
 
 | Bucket | Tools | Enable Flag | Auth | Safe Mode |
 |--------|------:|-------------|------|-----------|
-| **Core** | 98 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
+| **Core** | 100 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
 | **Public** | 12 | `MCP_ENABLE_PUBLIC_API=true` | `inbox_identifier` (no token) | N/A |
 | **Platform** | 17 | `MCP_ENABLE_PLATFORM_API=true` | `CHATWOOT_PLATFORM_API_TOKEN` | `MCP_PLATFORM_SAFE_MODE` (11 blocked) |
 | **Enterprise** | 8 | `MCP_ENABLE_ENTERPRISE=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
@@ -17,18 +17,19 @@
 - **HTTP/SSE** — Streamable HTTP transport for remote access and multi-client scenarios
 
 ### Capabilities
-- 154 MCP tools across 5 API buckets
+- 156 MCP tools across 5 API buckets
 - Multi-account support (optional `account_id` on every Application API tool)
 - Dual safe mode: Application (`MCP_SAFE_MODE`) + Platform (`MCP_PLATFORM_SAFE_MODE`)
 - Session management for HTTP mode with automatic cleanup
 
 ## Bucket Details
 
-### Core (98 tools — 19 categories)
+### Core (100 tools — 20 categories)
 
 | # | Category | Tools | Read | Write | Delete |
 |---|----------|-------|------|-------|--------|
 | 1 | Health | 1 | 1 | — | — |
+| 1b | Guides & aggregates (`get_guide`, `count_conversations`) | 2 | 2 | — | — |
 | 2 | Contacts (incl. contactable inboxes) | 10 | 6 | 2 | 2 |
 | 3 | Contact Labels | 2 | 1 | 1 | — |
 | 4 | Conversations (incl. custom attrs) | 13 | 5 | 7 | 1 |
@@ -48,7 +49,7 @@
 | 18 | Profile | 1 | 1 | — | — |
 | 19 | Companies | 14 | 8 | 3 | 3 |
 
-**Totals**: 98 tools (50 read, 30 write, 18 delete/destructive)
+**Totals**: 100 tools (52 read, 30 write, 18 delete/destructive)
 Notes: `filter_*` (POST) is counted as write; the delete column matches the `MCP_SAFE_MODE` core list (includes `merge_contacts`, `create_webhook`, `update_webhook`).
 
 ### Public (12 tools)

@@ -254,9 +254,13 @@ export class ChatwootClient {
 
   // ─── Messages ────────────────────────────────────────────
 
-  async listMessages(conversationId: number, accountId?: number): Promise<unknown> {
+  async listMessages(
+    conversationId: number,
+    accountId?: number,
+    options: { before?: number; after?: number } = {},
+  ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/conversations/${conversationId}/messages`);
+    const res = await http.get(`/conversations/${conversationId}/messages`, { params: options });
     return res.data;
   }
 
@@ -350,9 +354,16 @@ export class ChatwootClient {
 
   // ─── Conversations (continued) ────────────────────────
 
-  async getConversationCounts(status?: string, accountId?: number): Promise<unknown> {
+  async getConversationCounts(
+    status?: string,
+    accountId?: number,
+    options: { inbox_id?: number; team_id?: number; assignee_type?: string } = {},
+  ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const params = status ? { status } : {};
+    const params: Record<string, unknown> = { ...(status ? { status } : {}) };
+    for (const [k, v] of Object.entries(options)) {
+      if (v !== undefined) params[k] = v;
+    }
     // Chatwoot exposes counts at /conversations/meta (there is no /conversations/counts route).
     const res = await http.get('/conversations/meta', { params });
     return res.data;

@@ -154,6 +154,12 @@ describe('ChatwootClient', () => {
   });
 
   describe('getConversationCounts', () => {
+    it('passes optional filters as query params', async () => {
+      const scope = nock(BASE_URL).get(`/api/v1/accounts/${ACCOUNT_ID}/conversations/meta`).query({ status: 'open', inbox_id: 3 }).reply(200, { meta: { all_count: 1 } });
+      await client.getConversationCounts('open', undefined, { inbox_id: 3 });
+      expect(scope.isDone()).toBe(true);
+    });
+
     it('should call GET /conversations/meta', async () => {
       const mockData = { meta: { mine_count: 1, assigned_count: 4, unassigned_count: 6, all_count: 10 } };
       scope.get('/conversations/meta').reply(200, mockData);

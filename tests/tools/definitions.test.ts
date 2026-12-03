@@ -17,6 +17,8 @@ describe('Tool Definitions', () => {
   it('all tools should have inputSchema with account_id property', () => {
     for (const tool of tools) {
       expect(tool.inputSchema).toBeDefined();
+      // get_guide returns static, account-independent text, so it takes no account_id.
+      if (tool.name === 'get_guide') continue;
       expect(tool.inputSchema.type).toBe('object');
       const props = tool.inputSchema.properties as Record<string, unknown>;
       expect(props.account_id).toBeDefined();
@@ -33,7 +35,7 @@ describe('Tool Definitions', () => {
     const validPrefixes = [
       'chatwoot_', 'list_', 'get_', 'create_', 'update_', 'delete_',
       'search_', 'filter_', 'send_', 'assign_', 'add_', 'set_',
-      'merge_', 'remove_',
+      'merge_', 'remove_', 'count_',
     ];
     for (const tool of tools) {
       const hasValidPrefix = validPrefixes.some((prefix) => tool.name.startsWith(prefix));

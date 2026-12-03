@@ -2,6 +2,9 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ChatwootClient, ChatwootApiError } from '../api/client.js';
 import { logger } from '../utils/logger.js';
 import { sanitizeResponse } from '../utils/sanitize.js';
+import { responseView, type SummaryView } from '../utils/views.js';
+import { handleGuideTool } from './guides.js';
+import { handleAggregateTool } from './aggregates.js';
 
 type ToolArgs = Record<string, unknown>;
 
@@ -35,7 +38,15 @@ function textResult(content: string, isError = false): CallToolResult {
 }
 
 function jsonResult(data: unknown): CallToolResult {
-  return textResult(JSON.stringify(sanitizeResponse(data), null, 2));
+  return textResult(JSON.stringify(sanitizeResponse(data)));
+}
+
+function listView(data: unknown, view: SummaryView, args: ToolArgs): CallToolResult {
+  const verbose = typeof args.verbose === 'boolean'
+    ? args.verbose : process.env.MCP_DEFAULT_VERBOSE === 'true';
+  const limit = typeof args.limit === 'number' || (typeof args.limit === 'string' && args.limit.trim() !== '')
+    ? Number(args.limit) : undefined;
+  return jsonResult(responseView(data, view, verbose, limit));
 }
 
 function errorResult(error: unknown): CallToolResult {
@@ -98,7 +109,7 @@ async function dispatch(
         args.sort as string | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return listView(data, 'contact', args);
     }
 
     case 'get_contact': {
@@ -135,12 +146,12 @@ async function dispatch(
         args.page as number | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return listView(data, 'contact', args);
     }
 
     case 'get_contact_conversations': {
       const data = await client.getContactConversations(args.contact_id as number, acct(args));
-      return jsonResult(data);
+      return listView(data, 'conversation', args);
     }
 
     case 'delete_contact': {
@@ -154,7 +165,7 @@ async function dispatch(
         args.page as number | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return listView(data, 'contact', args);
     }
 
     // ─── Conversations ──────────────────────────────────
@@ -168,7 +179,7 @@ async function dispatch(
         page: args.page as number | undefined,
         sort_by: args.sort_by as string | undefined,
       }, acct(args));
-      return jsonResult(data);
+      return listView(data, 'conversation', args);
     }
 
     case 'get_conversation': {
@@ -246,7 +257,10 @@ async function dispatch(
     }
 
     case 'list_messages': {
-      const data = await client.listMessages(args.conversation_id as number, acct(args));
+      const data = await client.listMessages(args.conversation_id as number, acct(args), {
+        before: args.before as number | undefined,
+        after: args.after as number | undefined,
+      });
       return jsonResult(data);
     }
 
@@ -312,7 +326,7 @@ async function dispatch(
     // ─── Inboxes ─────────────────────────────────────────
     case 'list_inboxes': {
       const data = await client.listInboxes(acct(args));
-      return jsonResult(data);
+      return listView(data, 'inbox', args);
     }
 
     case 'get_inbox': {
@@ -555,7 +569,7 @@ async function dispatch(
         acct(args),
         { sort_by: args.sort_by as string | undefined },
       );
-      return jsonResult(data);
+      return listView(data, 'conversation', args);
     }
 
     // ─── Contacts (merge) ────────────────────────────────
@@ -832,7 +846,7 @@ async function dispatch(
         q: args.q as string | undefined,
         page: args.page as number | undefined,
       }, acct(args));
-      return jsonResult(data);
+      return listView(data, 'contact', args);
     }
 
     case 'search_company_contacts': {
@@ -842,7 +856,7 @@ async function dispatch(
         args.page as number | undefined,
         acct(args),
       );
-      return jsonResult(data);
+      return listView(data, 'contact', args);
     }
 
     case 'add_company_contact': {
@@ -868,7 +882,7 @@ async function dispatch(
         sort_by: args.sort_by as string | undefined,
         page: args.page as number | undefined,
       }, acct(args));
-      return jsonResult(data);
+      return listView(data, 'conversation', args);
     }
 
     case 'filter_company_conversations': {
@@ -881,7 +895,7 @@ async function dispatch(
         },
         acct(args),
       );
-      return jsonResult(data);
+      return listView(data, 'conversation', args);
     }
 
     case 'list_company_notes': {
@@ -892,7 +906,12 @@ async function dispatch(
       return jsonResult(data);
     }
 
-    default:
+    default: {
+      const guide = handleGuideTool(toolName, args);
+      if (guide) return guide;
+      const aggregate = await handleAggregateTool(client, toolName, args);
+      if (aggregate) return aggregate;
       return textResult(`Unknown tool: ${toolName}`, true);
+    }
   }
 }

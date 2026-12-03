@@ -1,4 +1,6 @@
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { guideTools } from './guides.js';
+import { aggregateTools } from './aggregates.js';
 
 const accountIdProperty = {
   account_id: {
@@ -7,6 +9,38 @@ const accountIdProperty = {
       'Chatwoot account ID. If omitted, uses CHATWOOT_ACCOUNT_ID; required when that env var is not set (multi-account mode). Call get_profile to list the accounts this token can access.',
   },
 };
+
+const listViewProperties = {
+  verbose: {
+    type: 'boolean',
+    description: 'Defaults to MCP_DEFAULT_VERBOSE=true, otherwise false (compact summary). Set true for the full Chatwoot object (credentials are always removed).',
+  },
+  limit: {
+    type: 'number', minimum: 1, maximum: 100,
+    description: 'Cuts only returned items of the current page (1-100); no network saving. Meta counts remain the full totals. Do not use limit when paging through everything.',
+  },
+};
+
+const CONVERSATION_FILTER_KEYS =
+  'Standard keys: status, assignee_id, inbox_id, team_id, priority, display_id, campaign_id, labels, browser_language, conversation_language, country_code, referer, created_at, last_activity_at. Custom attribute keys are also accepted.';
+const CONTACT_FILTER_KEYS =
+  'Standard keys: name, email, phone_number, identifier, country_code, city, company, created_at, last_activity_at, blocked, labels, referer. Custom attribute keys are also accepted.';
+
+function filterItemSchema(keysDescription: string) {
+  return {
+    type: 'object',
+    properties: {
+      attribute_key: { type: 'string', description: keysDescription },
+      filter_operator: {
+        type: 'string',
+        enum: ['equal_to', 'not_equal_to', 'contains', 'does_not_contain', 'is_present', 'is_not_present', 'is_greater_than', 'is_less_than', 'days_before', 'starts_with'],
+      },
+      values: { type: 'array', items: {} },
+      query_operator: { type: 'string', enum: ['AND', 'OR'], description: 'Join to the next filter; omit on the last filter.' },
+    },
+    required: ['attribute_key', 'filter_operator', 'values'],
+  };
+}
 
 const SORT_BY_VALUES = [
   'last_activity_at_asc',
@@ -46,6 +80,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         page: { type: 'number', description: 'Page number (default: 1)' },
         sort: {
           type: 'string',
@@ -114,6 +149,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         query: { type: 'string', description: 'Search query (name, email, phone, or identifier)' },
         page: { type: 'number', description: 'Page number (default: 1)' },
         ...accountIdProperty,
@@ -127,6 +163,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         contact_id: { type: 'number', description: 'The contact ID' },
         ...accountIdProperty,
       },
@@ -142,6 +179,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         status: {
           type: 'string',
           description: 'Filter by status',
@@ -301,11 +339,13 @@ export const tools: Tool[] = [
   },
   {
     name: 'list_messages',
-    description: 'Get all messages in a conversation, ordered chronologically.',
+    description: 'Get a page of the latest ~20 messages, ordered chronologically. Use before to page backwards.',
     inputSchema: {
       type: 'object' as const,
       properties: {
         conversation_id: { type: 'number', description: 'The conversation ID' },
+        before: { type: 'number', description: 'Message ID: page backwards to older messages.' },
+        after: { type: 'number', description: 'Message ID: retrieve messages after this ID.' },
         ...accountIdProperty,
       },
       required: ['conversation_id'],
@@ -352,7 +392,7 @@ export const tools: Tool[] = [
       'List all inboxes (channels) in the Chatwoot account. Shows channel type, name, and configuration.',
     inputSchema: {
       type: 'object' as const,
-      properties: { ...accountIdProperty },
+      properties: { ...listViewProperties, ...accountIdProperty },
     },
   },
 
@@ -461,15 +501,16 @@ export const tools: Tool[] = [
   {
     name: 'filter_contacts',
     description:
-      'Filter contacts using advanced query conditions. Each filter has field, operator, and value.',
+      'Filter contacts using advanced query conditions. Each filter has attribute_key, operator, and value.',
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         filters: {
           type: 'array',
-          items: { type: 'object' },
+          items: filterItemSchema(CONTACT_FILTER_KEYS),
           description:
-            'Array of filter objects with field, filter_operator, and values (e.g., [{"attribute_key":"city","filter_operator":"equal_to","values":["Paris"]}])',
+            'Array of filter objects with attribute_key, filter_operator, and values (e.g., [{"attribute_key":"city","filter_operator":"equal_to","values":["Paris"]}])',
         },
         page: { type: 'number', description: 'Page number (default: 1)' },
         ...accountIdProperty,
@@ -1017,9 +1058,10 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         filters: {
           type: 'array',
-          items: { type: 'object' },
+          items: filterItemSchema(CONVERSATION_FILTER_KEYS),
           description:
             'Array of filter objects (e.g., [{"attribute_key":"status","filter_operator":"equal_to","values":["open"],"query_operator":"AND"}])',
         },
@@ -1536,6 +1578,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         company_id: { type: 'number', description: 'The company ID' },
         q: { type: 'string', description: 'Filter by name, email, phone number or identifier' },
         page: { type: 'number', description: 'Page number (default: 1)' },
@@ -1551,6 +1594,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         company_id: { type: 'number', description: 'The company ID' },
         q: { type: 'string', description: 'Search query' },
         page: { type: 'number', description: 'Page number (default: 1)' },
@@ -1594,6 +1638,7 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         company_id: { type: 'number', description: 'The company ID' },
         sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.', enum: SORT_BY_VALUES },
         page: { type: 'number', description: 'Page number (default: 1)' },
@@ -1609,8 +1654,9 @@ export const tools: Tool[] = [
     inputSchema: {
       type: 'object' as const,
       properties: {
+        ...listViewProperties,
         company_id: { type: 'number', description: 'The company ID' },
-        filters: { type: 'array', items: { type: 'object' }, description: 'Array of filter objects (attribute_key, filter_operator, values, query_operator)' },
+        filters: { type: 'array', items: filterItemSchema(CONVERSATION_FILTER_KEYS), description: 'Array of filter objects (attribute_key, filter_operator, values, query_operator)' },
         page: { type: 'number', description: 'Page number (default: 1)' },
         sort_by: { type: 'string', description: 'Sort order (default: last_activity_at_desc). last_message_at_* requires the last_message_sort feature on the account, otherwise falls back to the default.', enum: SORT_BY_VALUES },
         ...accountIdProperty,
@@ -1633,4 +1679,6 @@ export const tools: Tool[] = [
       required: ['company_id'],
     },
   },
+  ...guideTools,
+  ...aggregateTools,
 ];
