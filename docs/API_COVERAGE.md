@@ -2,7 +2,7 @@
 
 Aligned with Chatwoot v4.20.3.
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## Summary
 
@@ -13,7 +13,8 @@ Last updated: 2026-12-02
 | Tools (v0.4.0) | 68 |
 | Tools (v0.5.0) | 81 |
 | Tools (v0.8.0) | 100 |
-| Resources covered | 21 |
+| Core tools (unreleased) | 115 |
+| Resources covered | 25 |
 | Endpoints excluded | ~11 (see Exclusions) |
 
 ## Coverage Matrix
@@ -225,12 +226,12 @@ Last updated: 2026-12-02
 |----------|--------|
 | Agents CRUD (POST/PATCH/DELETE) | Admin operation — risky for AI automation |
 | Inboxes CRUD (POST/PATCH) | Complex channel-specific config not suitable for MCP |
-| Agent Bots CRUD | Specialized feature, low demand |
+| Webhook secret rotation | No verified rotation API route; not implemented |
 | Account Users CRUD | Super-admin, security-sensitive |
 | Integration Hooks CRUD (POST/PATCH/DELETE) | Platform-level config modifications |
 | Contact Inboxes POST | Rarely needed, complex association |
 | Audit Logs | Enterprise only |
-| CSAT Survey | Niche, low demand |
+| CSAT writes | Enterprise update not implemented; read responses and metrics are supported |
 | Account Reporting Events | Admin-only access |
 | Conversation Reporting Events | Per-conversation niche endpoint |
 
@@ -238,5 +239,9 @@ Last updated: 2026-12-02
 
 - Reports use API v2 (`/api/v2/accounts/{id}/reports` and `/summary_reports`), all other endpoints use v1
 - Platform API and Public/Client API are NOT in scope (documented in roadmap)
-- File attachments in messages require multipart upload — not practical for MCP (LLMs don't produce binary files)
+- File attachments now support confined local files; see [contracts and guards](BOT_DIAGNOSTICS.md).
 - All tools include optional `account_id` for multi-account support
+
+## Bot diagnostics additions
+
+All 15 new tool routes, compact views, version qualifications, merge semantics and webhook presence behavior are specified in [BOT_DIAGNOSTICS.md](BOT_DIAGNOSTICS.md#tool-contracts). `set_conversation_custom_attributes` is implemented client-side (`GET /conversations/{id}` then `POST /conversations/{id}/custom_attributes` with the merged hash; `merge:false` replaces and skips the read); Chatwoot 4.13 replaces the whole hash on POST and ignores a `merge` parameter. These are Application API endpoints, not new Enterprise tools. No webhook rotation API is implemented.

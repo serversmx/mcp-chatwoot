@@ -3,6 +3,7 @@ import nock from 'nock';
 import type { Server } from 'node:http';
 import { startHttpServers, type HttpServers } from '../../src/http-server.js';
 import { MAX_BODY_BYTES } from '../../src/oauth/listener.js';
+import { tools } from '../../src/tools/definitions.js';
 import {
   CHATWOOT, CLIENT, ISSUER, MCP_HEADERS, RESOURCE, SCOPE, SUB,
   base, clearOAuthEnv, freePort, mainRpc, makeKeys, oauthEnv, rawRequest, setEnv, signToken, type KeyPair,
@@ -254,7 +255,7 @@ describe('OAuth listener: HTTP behavior', () => {
     expect(res.status).toBe(401);
     const { res: ok, json } = await mainRpc(h.main, FIXED_KEY, 'tools/list');
     expect(ok.status).toBe(200);
-    expect(json.result.tools.length).toBe(100);
+    expect(json.result.tools.length).toBe(tools.length);
   });
 });
 

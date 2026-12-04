@@ -7,6 +7,18 @@ export type GuardResult = { ok: true; args: ToolArgs } | { ok: false; message: s
 interface PropSchema {
   type?: string;
   items?: { type?: string };
+  minimum?: number;
+  maximum?: number;
+}
+
+export interface GuardOptions {
+  /**
+   * Strict mode, used only by the tools added with the diagnostics set: type, range and
+   * `required` checks on every property, unknown parameters rejected when the schema sets
+   * additionalProperties:false, and null on an optional parameter treated as omitted.
+   * Tools that existed before keep the lenient behaviour (numeric strings, null optionals).
+   */
+  strict?: boolean;
 }
 
 /** Numeric properties that carry an entity ID (account_id, conversation_id, id, ...). */
@@ -43,9 +55,13 @@ export function toId(value: unknown, allowZero = false): number | undefined {
  * It returns a sanitized copy of the arguments (digit-only strings become numbers) and never
  * mutates the input.
  */
-export function validateToolArgs(tool: Tool, input: ToolArgs): GuardResult {
-  const schema = tool.inputSchema as { properties?: Record<string, PropSchema>; required?: string[] };
+export function validateToolArgs(tool: Tool, input: ToolArgs, options: GuardOptions = {}): GuardResult {
+  const strict = options.strict === true;
+  const schema = tool.inputSchema as { properties?: Record<string, PropSchema>; required?: string[]; additionalProperties?: boolean };
   const properties = schema.properties ?? {};
+  if (strict && schema.additionalProperties === false && Object.keys(input).some(key => !(key in properties))) {
+    return { ok: false, message: 'Invalid arguments: unknown parameter.' };
+  }
   const required = new Set(schema.required ?? []);
   const args: ToolArgs = { ...input };
 
@@ -59,11 +75,19 @@ export function validateToolArgs(tool: Tool, input: ToolArgs): GuardResult {
 
     if (value === undefined || value === null) {
       if (name === 'account_id') delete args[name]; // null means "use the default account"
-      if (required.has(name) && (isIdProp || isIdArray || isPathString)) {
+      if (required.has(name) && (strict || isIdProp || isIdArray || isPathString)) {
         return { ok: false, message: `Invalid arguments: "${name}" is required.` };
       }
+      if (strict && value === null) delete args[name]; // null on an optional parameter = omitted
       continue;
     }
+
+    if (strict && !isIdProp && !isIdArray && spec.type && (
+      (spec.type === 'boolean' && typeof value !== 'boolean') ||
+      (spec.type === 'string' && typeof value !== 'string') ||
+      (spec.type === 'object' && (typeof value !== 'object' || Array.isArray(value))) ||
+      (spec.type === 'integer' && (!Number.isSafeInteger(value) || Number(value) < (spec.minimum ?? -Infinity) || Number(value) > (spec.maximum ?? Infinity)))
+    )) return { ok: false, message: `Invalid arguments: "${name}" has an invalid type or range.` };
 
     if (isIdProp) {
       const id = toId(value, ZERO_ALLOWED.has(name));

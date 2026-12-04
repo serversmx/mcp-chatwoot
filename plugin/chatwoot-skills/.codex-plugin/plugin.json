@@ -11,13 +11,13 @@
     "developerName": "Renato Ascencio",
     "displayName": "Chatwoot",
     "logo": "./assets/icon.svg",
-    "longDescription": "Skills for reviewing pending conversations, searching and filtering, reading reports and leaving private notes in Chatwoot through the mcp-chatwoot server. The skills only read data and write private notes: they never reply to customers, resolve, assign or label conversations.",
+    "longDescription": "Skills for reviewing pending conversations, searching and filtering, reading reports and leaving private notes in Chatwoot through the mcp-chatwoot server. The skills only read data and write private notes: they never reply to customers, resolve, assign or label conversations. Includes read-only bot diagnostics with a conversation ID and message-time handoff to the complementary n8n diagnostics skill.",
     "shortDescription": "Chatwoot review, search, reports and private notes"
   },
   "apps": "./.app.json",
   "name": "chatwoot-skills",
-  "version": "0.1.0",
-  "description": "Read-only Chatwoot skills (pending review, search, reports, private notes) for an existing mcp-chatwoot connection.",
+  "version": "0.2.0",
+  "description": "Chatwoot review, search, reports, private notes and read-only support bot diagnostics using an existing mcp-chatwoot connection.",
   "author": {
     "name": "Renato Ascencio"
   },

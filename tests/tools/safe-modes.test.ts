@@ -185,7 +185,8 @@ describe('Safe Mode Guardrails', () => {
 
     const ENTERPRISE_DESTRUCTIVE: Array<{ name: string; args: Record<string, unknown> }> = [
       { name: 'enterprise_create_agent_bot', args: { name: 'B', outgoing_url: 'https://h.test' } },
-      { name: 'enterprise_update_agent_bot', args: { bot_id: 1, name: 'X' } },
+      // Setting an outgoing_url is blocked; name/description edits and clearing the URL are allowed (see diagnostics tests).
+      { name: 'enterprise_update_agent_bot', args: { bot_id: 1, outgoing_url: 'https://h.test' } },
       { name: 'enterprise_delete_agent_bot', args: { bot_id: 1 } },
     ];
 

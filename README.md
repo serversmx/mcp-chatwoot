@@ -7,14 +7,14 @@
 [![Docker](https://img.shields.io/github/actions/workflow/status/serversmx/mcp-chatwoot/docker-publish.yml?label=docker&logo=docker)](https://github.com/serversmx/mcp-chatwoot/actions/workflows/docker-publish.yml)
 [![GHCR](https://img.shields.io/badge/ghcr.io-mcp--chatwoot-2496ED?logo=docker&logoColor=white)](https://github.com/serversmx/mcp-chatwoot/pkgs/container/mcp-chatwoot)
 [![MCP](https://img.shields.io/badge/MCP-compatible-8A2BE2)](https://modelcontextprotocol.io)
-[![Tools](https://img.shields.io/badge/tools-156-orange)](#buckets-overview)
-[![Tests](https://img.shields.io/badge/tests-381%20passing-success)](#development)
+[![Tools](https://img.shields.io/badge/tools-171-orange)](#buckets-overview)
+[![Tests](https://img.shields.io/badge/tests-636%20total-success)](#development)
 
 MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) — manage conversations, contacts, messages, agents, teams, and more through AI tools.
 
 ## Features
 
-- **156 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
+- **171 tools** covering Chatwoot's Application, Public, Platform, Enterprise, and Help Center APIs
 - **Modular buckets**: Each API group is opt-in with environment flags
 - **Multi-account**: All tools accept an optional `account_id` to target any account
 - **Dual transport**: STDIO (Claude Desktop, Claude Code) and Streamable HTTP at `/mcp` (remote access)
@@ -22,19 +22,19 @@ MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) �
 - **Docker ready**: Multi-stage build with health checks
 - **Session management**: Multi-session HTTP with automatic cleanup
 - **Safe mode**: Block destructive operations at both Application and Platform API levels
-- **Tested**: Vitest + nock with 381 tests, run in CI on Node 20 and 22
+- **Tested**: Vitest + nock with 636 tests, run in CI on Node 20 and 22
 
 ### Buckets Overview
 
 | Bucket | Tools | Enable Flag | Auth | Safe Mode |
 |--------|------:|-------------|------|-----------|
-| **Core** | 100 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
+| **Core** | 115 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (30 blocked with the other buckets: 22 core); `MCP_READ_ONLY` (all writes) |
 | **Public** | 12 | `MCP_ENABLE_PUBLIC_API=true` | `inbox_identifier` | N/A |
 | **Platform** | 17 | `MCP_ENABLE_PLATFORM_API=true` | `CHATWOOT_PLATFORM_API_TOKEN` | `MCP_PLATFORM_SAFE_MODE` (11 blocked) |
 | **Enterprise** | 8 | `MCP_ENABLE_ENTERPRISE=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
 | **Help Center** | 19 | `MCP_ENABLE_HELP_CENTER=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (5 blocked) |
 
-### Core Tools (100 — always enabled)
+### Core Tools (115 — always enabled)
 
 | Category | Tools |
 |----------|-------|
@@ -44,6 +44,9 @@ MCP (Model Context Protocol) server for [Chatwoot](https://www.chatwoot.com/) �
 | **Contact Labels** | `get_contact_labels`, `add_labels_to_contact` |
 | **Conversations** | `list_conversations` (supports `sort_by`), `get_conversation`, `create_conversation`, `update_conversation_status`, `assign_conversation`, `add_labels_to_conversation`, `get_conversation_labels`, `set_conversation_priority`, `get_conversation_counts`, `filter_conversations` (supports `sort_by`), `set_conversation_custom_attributes`, `delete_conversation_custom_attributes`, `get_conversation_unread_counts` |
 | **Companies** | `list_companies`, `search_companies`, `get_company`, `create_company`, `update_company`, `delete_company`, `delete_company_custom_attributes`, `list_company_contacts`, `search_company_contacts`, `add_company_contact`, `remove_company_contact`, `list_company_conversations`, `filter_company_conversations`, `list_company_notes` |
+| **Bot diagnostics & operations** | `list_agent_bots`, `get_agent_bot`, `update_agent_bot`, `set_inbox_agent_bot`, `remove_inbox_agent_bot`, `get_conversation_transcript`, `search_messages`, `download_message_attachment`, `send_message_attachment` |
+| **Dashboard apps** | `list_dashboard_apps`, `create_dashboard_app`, `update_dashboard_app`, `delete_dashboard_app` |
+| **CSAT** | `list_csat_responses`, `get_csat_metrics` |
 | **Messages** | `send_message` (supports `in_reply_to`), `list_messages`, `delete_message` |
 | **Agents** | `list_agents`, `get_agent` |
 | **Teams** | `list_teams`, `get_team`, `get_team_members`, `create_team`, `update_team`, `delete_team`, `add_team_members`, `update_team_members`, `remove_team_members` |
@@ -245,6 +248,13 @@ claude mcp add --transport http chatwoot https://your-host/mcp \
 | `MCP_HTTP_ALLOW_NO_AUTH` | No | `false` | `true` allows HTTP mode without `AUTH_TOKEN` (open endpoint, not recommended) |
 | `OAUTH_*` | No | — | Optional OAuth listener for claude.ai / ChatGPT, see [OAuth listener](#oauth-listener-claudeai--chatgpt) |
 | `LOG_LEVEL` | No | `info` | Log level: `debug`, `info`, `warn`, `error` |
+| `MCP_READ_ONLY` | No | `false` | Hide and block every write tool in every bucket |
+| `MCP_ATTACHMENTS_DIR` | No | unset (disabled) | Canonical dedicated local directory. Files live in one subdirectory per Chatwoot account (`<dir>/<account_id>/`, created `0700` on download); download and send only touch the subdirectory of the call's account, direct child files only |
+| `MCP_ATTACHMENT_MAX_BYTES` | No | `10485760` | Attachment cap, 1..104857600 bytes |
+| `MCP_ATTACHMENT_PUBLIC_ORIGIN` | No | unset | Origin Chatwoot uses in the links it generates (e.g. `https://chat.example.com`) when `CHATWOOT_BASE_URL` is an internal URL such as `http://chatwoot-web:3000`. A download link pointing to it is requested against `CHATWOOT_BASE_URL` |
+| `MCP_ATTACHMENT_STORAGE_HOSTS` | No | empty | Comma-separated hostnames (optionally `host:port`) of external storage/CDN (S3, ...) that attachment redirects may reach. Entries are normalized like destinations (lower case, no trailing dot, default port `:443`/`:80` accepted); an invalid entry stops the server at startup. Empty = redirects may only stay on the Chatwoot origin |
+| `MCP_ALLOW_PRIVATE_URLS` | No | `false` | `true` allows loopback, link-local, private-range and internal hosts in agent bot `outgoing_url` and dashboard app URLs (rejected by default). Names are also resolved (A and AAAA, 3 s) and rejected if they resolve to such an address or cannot be resolved; this is a partial defense (Chatwoot makes the request, DNS can change later). With a slow DNS the check may reject legitimate destinations after 3 s: set this to `true` as the way out (it also disables the private-range protection) |
+| `MCP_TRANSCRIPT_TIME_BUDGET_MS` | No | `20000` | Total time budget of `get_conversation_transcript`; each request is cancelled when the remaining budget runs out |
 | `MCP_SAFE_MODE` | No | `false` | Block destructive Application API operations |
 | `MCP_ENABLE_PUBLIC_API` | No | `false` | Enable Public/Client API tools (12) |
 | `MCP_ENABLE_PLATFORM_API` | No | `false` | Enable Platform API tools (17) |
@@ -332,7 +342,7 @@ OAUTH_MESSAGE_MODE=outgoing
 
 ### Skills for ChatGPT, Codex and Claude Code
 
-[`plugin/chatwoot-skills`](plugin/chatwoot-skills/README.md) adds four read-only skills (pending review, search, reports, private notes) on top of an mcp-chatwoot connection (in ChatGPT, a connector you already authorized against the OAuth listener). Install it in ChatGPT (`plugin/build.sh`), Codex (`plugin/codex-config.example.toml`) or Claude Code (`plugin/install-claude.sh`); see its README.
+[`plugin/chatwoot-skills`](plugin/chatwoot-skills/README.md) adds five skills (pending review, search, reports, private notes) on top of an mcp-chatwoot connection (in ChatGPT, a connector you already authorized against the OAuth listener). Install it in ChatGPT (`plugin/build.sh`), Codex (`plugin/codex-config.example.toml`) or Claude Code (`plugin/install-claude.sh`); see its README.
 
 ## Compact responses
 
@@ -344,16 +354,20 @@ Measured on a real account (≈ tokens, 25 conversations per page): `list_conver
 
 Two helper tools reduce round trips: `get_guide` returns short usage guides, and `count_conversations` returns counts by status, inbox or age (calendar days) from Chatwoot's meta counts, without downloading conversations.
 
+## Bot diagnostics and operations
+
+See [tool contracts, version evidence and security limits](docs/BOT_DIAGNOSTICS.md). `set_conversation_custom_attributes` now defaults `merge:true`; `merge:true` is a **client-side, shallow read-modify-write** (reads the current attributes, merges the received top-level keys, writes the result; a nested object you send replaces the existing one whole): it is **not atomic**, a concurrent write between the read and the write can be lost, and it is a behavior change: callers that used to omit keys to delete them must now pass `merge:false`. `list_webhooks` returns the same fields as before plus `has_secret`, without the secret value. New lists are compact with `verbose` available. Credential fields are removed by name; in text, only the userinfo password of URLs and the value of query parameters named exactly `access_token`, `api_access_token`, `api_key`, `apikey`, `secret`, `password` or `hmac_token` are redacted, the rest of every URL is unchanged. `send_message_attachment` posts a private note by default; sending to the customer needs an explicit `private:false`. Attachment downloads follow at most 3 redirects, each to an allowed origin only. Plugin 0.2.0 adds read-only bot diagnostics and n8n correlation handoff.
+
 ## Safety
 
 
 ### Credential filtering
 
-Every JSON tool response, in all buckets, passes through a sanitizer before it reaches the model. These keys are removed at any depth, in both the compact and the `verbose` views: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token` and `pubsub_token` (see `src/utils/sanitize.ts`). This means, for example, that `get_profile` never returns your API token, and `list_inboxes` and `list_webhooks` never return channel or webhook secrets. Get credentials from the Chatwoot dashboard instead.
+Every JSON tool response, in all buckets, passes through a sanitizer before it reaches the model. These keys are removed at any depth, in both the compact and the `verbose` views: `provider_config`, `hmac_token`, `webhook_verify_token`, `auth_token`, `api_key`, `api_key_secret`, `imap_password`, `smtp_password`, `callback_auth_password`, `business_management_token`, `secret`, `otp_secret`, `access_token`, `pubsub_token` and a few more credential names such as `token`, `api_access_token` and `password` (case, `-` and `_` are ignored, so `apiAccessToken` and `HMACToken` match; see `src/utils/sanitize.ts`). Inside URLs found in text, the userinfo password and the value of query (and fragment) parameters whose decoded, normalized name is `access_token`, `api_access_token`, `api_key`, `apikey`, `secret`, `password` or `hmac_token` are replaced by `[redacted]` (the path is never touched); URLs with nothing to redact are returned as the original string, and all other URLs, including signed storage URLs and SSO links, are returned unchanged. This means, for example, that `get_profile` never returns your API token, and `list_inboxes` and `list_webhooks` never return channel or webhook secrets. Get credentials from the Chatwoot dashboard instead.
 
 ### Application API Safe Mode
 
-When `MCP_SAFE_MODE=true`, blocks 18 destructive core tools plus 8 Enterprise/Help Center destructive tools (26 in total). Recommended for production. See [docs/SCOPE.md](docs/SCOPE.md) for the full list.
+When `MCP_SAFE_MODE=true`, blocks the 18 existing destructive core tools plus 4 new ones (`set_inbox_agent_bot`, `create_dashboard_app`, `update_dashboard_app`, `delete_dashboard_app`) and 8 Enterprise/Help Center tools (30 total). The Platform bucket keeps its separate `MCP_PLATFORM_SAFE_MODE` policy (unchanged; `platform_create/update_agent_bot` also apply the private-URL guard). `update_agent_bot` and `enterprise_update_agent_bot` are blocked only when they set a non-empty `outgoing_url` (or avatar/type/config); changing name/description, clearing the URL and `remove_inbox_agent_bot` stay available so a bot that answers twice can be stopped. For every write in every bucket, use `MCP_READ_ONLY=true`. Recommended for production. See [docs/SCOPE.md](docs/SCOPE.md) for the full list.
 
 ### Platform API Safe Mode
 
@@ -372,7 +386,7 @@ src/
 │   ├── platform-client.ts # Platform API client
 │   └── types.ts          # TypeScript interfaces
 ├── tools/
-│   ├── definitions.ts    # Core tool schemas (100 tools)
+│   ├── definitions.ts    # Core tool schemas (115 tools)
 │   ├── handlers.ts       # Core tool execution handlers
 │   ├── guides.ts         # get_guide usage guides
 │   ├── aggregates.ts     # count_conversations

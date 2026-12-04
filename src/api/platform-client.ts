@@ -2,6 +2,7 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import { PlatformConfig } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
 import { attachPathGuard } from './path-guard.js';
+import { assertOutgoingUrl } from '../utils/url-guard.js';
 
 export class ChatwootPlatformClient {
   private http: AxiosInstance;
@@ -67,6 +68,8 @@ export class ChatwootPlatformClient {
     outgoing_url: string;
     avatar_url?: string;
   }): Promise<unknown> {
+    // Same guard as the account bot tools (loopback/private/internal hosts rejected unless MCP_ALLOW_PRIVATE_URLS=true).
+    if (data.outgoing_url) await assertOutgoingUrl(data.outgoing_url, 'outgoing_url');
     const res = await this.http.post('/agent_bots', data);
     return res.data;
   }
@@ -82,6 +85,7 @@ export class ChatwootPlatformClient {
     outgoing_url?: string;
     avatar_url?: string;
   }): Promise<unknown> {
+    if (data.outgoing_url) await assertOutgoingUrl(data.outgoing_url, 'outgoing_url');
     const res = await this.http.patch(`/agent_bots/${id}`, data);
     return res.data;
   }

@@ -3,6 +3,9 @@ import { ChatwootClient, ChatwootApiError } from '../api/client.js';
 import { logger } from '../utils/logger.js';
 import { sanitizeResponse } from '../utils/sanitize.js';
 import { responseView, type SummaryView } from '../utils/views.js';
+import { handleDiagnosticTool, webhookPresence } from './diagnostics.js';
+import { isWriteTool } from '../oauth/audit.js';
+import { agentBotUpdateAllowedInSafeMode } from './safe-mode.js';
 import { handleGuideTool } from './guides.js';
 import { handleAggregateTool } from './aggregates.js';
 
@@ -28,6 +31,14 @@ const DESTRUCTIVE_TOOLS = new Set([
   'delete_company',
   'delete_company_custom_attributes',
   'remove_company_contact',
+  // Diagnostics tools. Dashboard apps pin a URL that receives conversation context, and assigning a
+  // bot to an inbox sends its messages to that bot's URL. update_agent_bot is blocked only when it
+  // sets a non-empty outgoing_url or other bot fields (see safe-mode.ts); remove_inbox_agent_bot,
+  // name/description edits and clearing outgoing_url stay available.
+  'delete_dashboard_app',
+  'create_dashboard_app',
+  'update_dashboard_app',
+  'set_inbox_agent_bot',
 ]);
 
 function textResult(content: string, isError = false): CallToolResult {
@@ -71,7 +82,8 @@ export async function handleToolCall(
   args: ToolArgs,
 ): Promise<CallToolResult> {
   try {
-    if (process.env.MCP_SAFE_MODE === 'true' && DESTRUCTIVE_TOOLS.has(toolName)) {
+    if (process.env.MCP_READ_ONLY === 'true' && isWriteTool(toolName)) return textResult('Blocked by MCP_READ_ONLY: write tools are disabled.', true);
+    if (process.env.MCP_SAFE_MODE === 'true' && (DESTRUCTIVE_TOOLS.has(toolName) || (toolName === 'update_agent_bot' && !agentBotUpdateAllowedInSafeMode(args)))) {
       logger.warn(`Safe mode blocked: ${toolName}`);
       return textResult(
         `Blocked by MCP_SAFE_MODE: "${toolName}" is a destructive operation. Set MCP_SAFE_MODE=false or remove it to use this tool.`,
@@ -424,7 +436,7 @@ async function dispatch(
     // ─── Webhooks ────────────────────────────────────────
     case 'list_webhooks': {
       const data = await client.listWebhooks(acct(args));
-      return jsonResult(data);
+      return jsonResult(webhookPresence(data));
     }
 
     case 'create_webhook': {
@@ -651,10 +663,14 @@ async function dispatch(
 
     // ─── Conversation Custom Attributes ──────────────────
     case 'set_conversation_custom_attributes': {
+      if (args.merge !== undefined && args.merge !== null && typeof args.merge !== 'boolean') {
+        throw new Error('Invalid arguments: "merge" must be boolean.');
+      }
       const data = await client.setConversationCustomAttributes(
         args.conversation_id as number,
         args.custom_attributes as Record<string, unknown>,
         acct(args),
+        args.merge === undefined || args.merge === null ? true : args.merge as boolean,
       );
       return jsonResult(data);
     }
@@ -907,6 +923,8 @@ async function dispatch(
     }
 
     default: {
+      const diagnostic = await handleDiagnosticTool(client, toolName, args);
+      if (diagnostic) return jsonResult(diagnostic);
       const guide = handleGuideTool(toolName, args);
       if (guide) return guide;
       const aggregate = await handleAggregateTool(client, toolName, args);

@@ -1,6 +1,6 @@
 ---
 name: chatwoot-conversation-search
-description: "Use when the user wants to find Chatwoot conversations or contacts: by status, inbox, team, label, assignee, date, waiting time, or by a customer's name, email or phone, and to read a conversation's history. Read-only."
+description: "Use when the user wants to find Chatwoot conversations or contacts: by status, inbox, team, label, assignee, date, waiting time, or by a customer's name, email or phone, by message text across the account, and to read a conversation's history. Read-only."
 ---
 
 # Find conversations and contacts
@@ -11,7 +11,8 @@ description: "Use when the user wants to find Chatwoot conversations or contacts
 - **Simple listing** (status, inbox, team, labels, assignee type, sort): `list_conversations` in the compact view with a `limit`.
 - **Conditions the listing cannot express** (dates, custom attributes, several conditions): `filter_conversations`. Read `get_guide` topic `filters` first for the payload shape and operators.
 - **A specific customer**: `search_contacts` (query: name, email or phone), then `get_contact_conversations`. Use `filter_contacts` for attribute-based searches.
-- **One conversation in detail**: `get_conversation`, then `list_messages` (use `before` with the oldest message id to page back).
+- **Message text across conversations**: `search_messages` with `q` and `page`. Optional `inbox_id`, `since` and `until` require Chatwoot `advanced_search`; read `filter_notice` and never claim those filters were enforced without evidence. Search windows and inbox permissions can limit results.
+- **One conversation in detail**: `get_conversation`, then `get_conversation_transcript` with `mask_pii: true` and a reasonable `max_messages`. Check `truncated`; it returns the latest messages in chronological order. For older messages use `list_messages` with `before=oldest_message_id`. Do not call Chatwoot's email transcript endpoint.
 
 Add `verbose: true` only when the user needs a field the compact view omits. Page with `page` instead of raising `limit`, and stop once you have enough (see `get_guide` topic `pagination`).
 

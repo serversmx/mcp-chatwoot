@@ -3,8 +3,8 @@
 # In `codex exec` (approval policy "never") those other tools are rejected with
 # "MCP tool call requires approval, but approval policy is never".
 # Merge this into ~/.codex/config.toml under your existing [mcp_servers.chatwoot] entry.
-# The tools do not declare readOnlyHint, so default_tools_approval_mode = "writes"
-# would prompt for everything: the read tools are listed one by one instead.
+# All server tools now declare readOnlyHint. This explicit profile remains useful
+# when restricting reads to just the tools used by this plugin.
 
 [mcp_servers.chatwoot]
 # url = "https://your-host/mcp"   (keep your existing url / auth lines)
@@ -113,3 +113,27 @@ approval_mode = "approve"
 # Enable it with the marketplace name Codex shows for it, for example:
 # [plugins."chatwoot-skills@created-by-me-remote"]
 # enabled = true
+
+[mcp_servers.chatwoot.tools.get_conversation_transcript]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.search_messages]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_agent_bots]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_agent_bot]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_webhooks]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_dashboard_apps]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.list_csat_responses]
+approval_mode = "approve"
+
+[mcp_servers.chatwoot.tools.get_csat_metrics]
+approval_mode = "approve"

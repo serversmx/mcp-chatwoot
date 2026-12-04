@@ -24,3 +24,7 @@ description: "Use when the user asks for Chatwoot metrics or a report: conversat
 - **Minimum personal data.** Refer to people by name or conversation id. Do not repeat phone numbers, emails, addresses or payment details unless the user asks for that specific field.
 - **Use the tools you actually have.** The connection may expose only part of the server (some accounts or tools). If a tool or account is missing or a call is denied, say so and continue with what is available; do not retry it in another way.
 - Answer in the user's language. For parameters, filter syntax and limits, call `get_guide` (topics: multi-account, filters, pagination, reports, workflows) instead of guessing.
+
+## CSAT
+
+Use `get_csat_metrics` for survey metrics and `list_csat_responses` for paginated responses, with since/until (Unix seconds), inbox_id and user_ids when available. The upstream sent-survey denominator only honors dates; do not compute an inbox/agent response rate from it. Stay read-only and minimize personal data in feedback text.

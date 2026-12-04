@@ -481,12 +481,48 @@ describe('ChatwootClient', () => {
   // ─── Conversation Custom Attributes ────────────────
 
   describe('setConversationCustomAttributes', () => {
-    it('should call POST /conversations/:id/custom_attributes', async () => {
-      const attrs = { order_id: '12345', tier: 'gold' };
-      const mockData = { id: 1, custom_attributes: attrs };
-      scope.post('/conversations/1/custom_attributes', { custom_attributes: attrs }).reply(200, mockData);
-      const result = await client.setConversationCustomAttributes(1, attrs);
-      expect(result).toEqual(mockData);
+    it('merge guard (client): default reads the current attributes, then writes the merged hash', async () => {
+      const read = scope.get('/conversations/1').reply(200, { id: 1, custom_attributes: { keep: 'me', tier: 'silver' } });
+      const write = scope.post('/conversations/1/custom_attributes', { custom_attributes: { keep: 'me', tier: 'gold', order_id: '12345' } })
+        .reply(200, { id: 1 });
+      await client.setConversationCustomAttributes(1, { order_id: '12345', tier: 'gold' });
+      expect(read.isDone()).toBe(true);
+      expect(write.isDone()).toBe(true);
+    });
+
+    it('merge guard (client): an unexpected read response aborts without writing', async () => {
+      for (const body of [{ id: 1 }, { payload: { custom_attributes: { keep: 1 } } }, { id: 1, custom_attributes: [1] }, { id: 1, custom_attributes: 'x' }]) {
+        scope.get('/conversations/1').reply(200, body);
+        await expect(client.setConversationCustomAttributes(1, { a: 1 })).rejects.toThrow(/nothing was written/);
+      }
+      expect(nock.pendingMocks()).toEqual([]);
+    });
+
+    it('merge: a present-but-null custom_attributes field is treated as empty, not as an unexpected shape', async () => {
+      const read = scope.get('/conversations/1').reply(200, { id: 1, custom_attributes: null });
+      const write = scope.post('/conversations/1/custom_attributes', { custom_attributes: { a: 1 } }).reply(200, { id: 1 });
+      await client.setConversationCustomAttributes(1, { a: 1 });
+      expect(read.isDone()).toBe(true);
+      expect(write.isDone()).toBe(true);
+    });
+
+    it('merge guard (client): empty input with merge:true makes no request and points to merge:false', async () => {
+      await expect(client.setConversationCustomAttributes(1, {})).rejects.toThrow(/merge:false/);
+      const write = scope.post('/conversations/1/custom_attributes', { custom_attributes: {} }).reply(200, {});
+      await client.setConversationCustomAttributes(1, {}, undefined, false);
+      expect(write.isDone()).toBe(true);
+    });
+
+    it('merge guard (client): false replaces without reading', async () => {
+      const write = scope.post('/conversations/1/custom_attributes', { custom_attributes: { only: 1 } }).reply(200, { id: 1 });
+      await client.setConversationCustomAttributes(1, { only: 1 }, undefined, false);
+      expect(write.isDone()).toBe(true);
+      expect(nock.pendingMocks()).toEqual([]);
+    });
+
+    it('merge guard (client): a failed read never writes', async () => {
+      scope.get('/conversations/1').reply(404, { error: 'not found' });
+      await expect(client.setConversationCustomAttributes(1, { a: 1 })).rejects.toThrow();
     });
   });
 

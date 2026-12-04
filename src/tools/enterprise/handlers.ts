@@ -2,6 +2,7 @@ import { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ChatwootClient, ChatwootApiError } from '../../api/client.js';
 import { logger } from '../../utils/logger.js';
 import { sanitizeResponse } from '../../utils/sanitize.js';
+import { agentBotUpdateAllowedInSafeMode } from '../safe-mode.js';
 
 type ToolArgs = Record<string, unknown>;
 
@@ -39,7 +40,9 @@ export async function handleEnterpriseToolCall(
   safeMode: boolean,
 ): Promise<CallToolResult> {
   try {
-    if (safeMode && ENTERPRISE_DESTRUCTIVE_TOOLS.has(toolName)) {
+    // enterprise_update_agent_bot follows the same safe-mode policy as update_agent_bot.
+    const allowedUpdate = toolName === 'enterprise_update_agent_bot' && agentBotUpdateAllowedInSafeMode(args);
+    if (safeMode && ENTERPRISE_DESTRUCTIVE_TOOLS.has(toolName) && !allowedUpdate) {
       logger.warn(`Safe mode blocked: ${toolName}`);
       return textResult(
         `Blocked by MCP_SAFE_MODE: "${toolName}" is a destructive operation. Set MCP_SAFE_MODE=false to use this tool.`,

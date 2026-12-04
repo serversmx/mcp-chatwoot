@@ -11,19 +11,20 @@ if [[ ! "$app_id" =~ ^[0-9a-f]{16,64}$ ]]; then
   exit 1
 fi
 version="$(node -p "require('$src/plugin.json').version")"
-out="$here/dist"
+out="${CHATWOOT_PLUGIN_OUTPUT_DIR:-$here/dist}"
 pkg="$out/chatwoot-skills-$version"
 rm -rf "$pkg" "$pkg.zip"
 mkdir -p "$pkg"
-# Package only files tracked by git (never local or ignored files such as .env or backups),
-# and only the ones a plugin needs: manifests, assets and skills.
+# Package tracked and new non-ignored components, restricted to known component paths.
+# Never package local credentials, backups, symlinks or arbitrary untracked files.
 repo="$(git -C "$here" rev-parse --show-toplevel)"
 rel="${src#"$repo"/}"
-git -C "$repo" ls-files -- "$rel" | while IFS= read -r f; do
+git -C "$repo" ls-files --cached --others --exclude-standard -- "$rel" | while IFS= read -r f; do
   case "${f#"$rel"/}" in
-    plugin.json|.codex-plugin/plugin.json|assets/*|skills/*) ;;
+    plugin.json|.codex-plugin/plugin.json|assets/*.svg|assets/*.png|skills/*/SKILL.md) ;;
     *) continue ;;
   esac
+  [[ -f "$repo/$f" && ! -L "$repo/$f" ]] || continue
   mkdir -p "$pkg/$(dirname "${f#"$rel"/}")"
   cp "$repo/$f" "$pkg/${f#"$rel"/}"
 done

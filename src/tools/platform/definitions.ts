@@ -1,6 +1,7 @@
+import { annotateTools } from '../annotations.js';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 
-export const platformTools: Tool[] = [
+export const platformTools: Tool[] = annotateTools([
   // ─── Accounts ────────────────────────────────────────
   {
     name: 'platform_create_account',
@@ -233,4 +234,4 @@ export const platformTools: Tool[] = [
       required: ['account_id', 'user_id'],
     },
   },
-];
+]);

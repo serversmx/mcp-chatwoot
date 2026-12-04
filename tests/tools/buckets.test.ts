@@ -11,8 +11,8 @@ describe('Bucket Registration', () => {
   // ─── Array Counts ──────────────────────────────────
 
   describe('tool counts', () => {
-    it('core tools = 100', () => {
-      expect(coreTools).toHaveLength(100);
+    it('core tools = 115', () => {
+      expect(coreTools).toHaveLength(115);
     });
 
     it('public tools = 12', () => {
@@ -31,14 +31,14 @@ describe('Bucket Registration', () => {
       expect(helpCenterTools).toHaveLength(19);
     });
 
-    it('all buckets total = 156', () => {
+    it('all buckets total = 171', () => {
       const total =
         coreTools.length +
         publicTools.length +
         platformTools.length +
         enterpriseTools.length +
         helpCenterTools.length;
-      expect(total).toBe(156);
+      expect(total).toBe(171);
     });
   });
 
@@ -185,7 +185,7 @@ describe('Bucket Registration', () => {
       expect(getBucketConfig().platformSafeMode).toBe(false);
     });
 
-    it('simulates all-on: 156 tools total', () => {
+    it('simulates all-on: 171 tools total', () => {
       process.env.MCP_ENABLE_PUBLIC_API = 'true';
       process.env.MCP_ENABLE_PLATFORM_API = 'true';
       process.env.MCP_ENABLE_ENTERPRISE = 'true';
@@ -197,33 +197,33 @@ describe('Bucket Registration', () => {
       if (config.platformApi) count += platformTools.length;
       if (config.enterprise) count += enterpriseTools.length;
       if (config.helpCenter) count += helpCenterTools.length;
-      expect(count).toBe(156);
+      expect(count).toBe(171);
     });
 
-    it('simulates core-only (default): 100 tools', () => {
+    it('simulates core-only (default): 115 tools', () => {
       const config = getBucketConfig();
       let count = coreTools.length;
       if (config.publicApi) count += publicTools.length;
       if (config.platformApi) count += platformTools.length;
       if (config.enterprise) count += enterpriseTools.length;
       if (config.helpCenter) count += helpCenterTools.length;
-      expect(count).toBe(100);
+      expect(count).toBe(115);
     });
 
-    it('simulates core + public: 112 tools', () => {
+    it('simulates core + public: 127 tools', () => {
       process.env.MCP_ENABLE_PUBLIC_API = 'true';
       const config = getBucketConfig();
       let count = coreTools.length;
       if (config.publicApi) count += publicTools.length;
-      expect(count).toBe(112);
+      expect(count).toBe(127);
     });
 
-    it('simulates core + platform: 117 tools', () => {
+    it('simulates core + platform: 132 tools', () => {
       process.env.MCP_ENABLE_PLATFORM_API = 'true';
       const config = getBucketConfig();
       let count = coreTools.length;
       if (config.platformApi) count += platformTools.length;
-      expect(count).toBe(117);
+      expect(count).toBe(132);
     });
   });
 });

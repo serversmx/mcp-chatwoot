@@ -212,6 +212,7 @@ describe('Tool Handlers', () => {
   });
 
   it('set_conversation_custom_attributes returns jsonResult', async () => {
+    scope.get('/conversations/1').reply(200, { id: 1, custom_attributes: {} });
     scope.post('/conversations/1/custom_attributes').reply(200, { id: 1 });
     const result = await handleToolCall(client, 'set_conversation_custom_attributes', {
       conversation_id: 1,
