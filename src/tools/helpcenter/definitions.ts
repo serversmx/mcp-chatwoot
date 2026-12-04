@@ -1,3 +1,4 @@
+import { annotateTools } from '../annotations.js';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 const accountIdProperty = {
@@ -15,7 +16,7 @@ const portalIdProperty = {
   },
 };
 
-export const helpCenterTools: Tool[] = [
+export const helpCenterTools: Tool[] = annotateTools([
   // ─── Portals ─────────────────────────────────────────
   {
     name: 'helpcenter_list_portals',
@@ -339,4 +340,4 @@ export const helpCenterTools: Tool[] = [
       required: ['portal_id', 'locale'],
     },
   },
-];
+]);

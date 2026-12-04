@@ -1,5 +1,7 @@
+import { annotateTools } from './annotations.js';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { guideTools } from './guides.js';
+import { diagnosticTools } from './diagnostics.js';
 import { aggregateTools } from './aggregates.js';
 
 const accountIdProperty = {
@@ -60,7 +62,7 @@ const SORT_BY_VALUES = [
 const COMPANY_SORT_DESC =
   'Sort field: name, domain, created_at, last_activity_at or contacts_count. Prefix with "-" for descending (e.g. "-created_at").';
 
-export const tools: Tool[] = [
+export const tools: Tool[] = annotateTools([
   // ─── Health ──────────────────────────────────────────────
   {
     name: 'chatwoot_health',
@@ -711,7 +713,7 @@ export const tools: Tool[] = [
   // ─── Webhooks ────────────────────────────────────────────
   {
     name: 'list_webhooks',
-    description: 'List all registered webhooks in the Chatwoot account.',
+    description: 'List all registered webhooks in the Chatwoot account. Returns the same fields as the API plus has_secret (true/false, null if the API omits the information); the secret value is never returned.',
     inputSchema: {
       type: 'object' as const,
       properties: { ...accountIdProperty },
@@ -1231,10 +1233,11 @@ export const tools: Tool[] = [
   {
     name: 'set_conversation_custom_attributes',
     description:
-      'Set custom attributes on a conversation. Useful for tagging conversations with metadata like order IDs, categories, etc.',
+      'Set custom attributes on a conversation. Useful for tagging conversations with metadata like order IDs, categories, etc. By default (merge: true) the current attributes are read first and the received keys are merged on top, so omitted top-level keys are kept. The merge is shallow: a nested object under a key you send replaces the existing nested object entirely (inner keys are not merged). This is a client-side read-modify-write and is NOT atomic: a concurrent write between the read and the write can be lost. Pass merge: false to replace the whole attribute hash (keys you omit are deleted).',
     inputSchema: {
       type: 'object' as const,
       properties: {
+        merge: { type: 'boolean', default: true, description: 'Default true: read the current attributes and merge the received top-level keys on top (shallow: nested objects are replaced whole; not atomic). false: replace all attributes, deleting the keys you omit.' },
         conversation_id: { type: 'number', description: 'The conversation ID' },
         custom_attributes: {
           type: 'object',
@@ -1679,6 +1682,7 @@ export const tools: Tool[] = [
       required: ['company_id'],
     },
   },
+  ...diagnosticTools,
   ...guideTools,
   ...aggregateTools,
-];
+]);

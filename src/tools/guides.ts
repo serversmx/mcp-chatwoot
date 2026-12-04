@@ -27,10 +27,12 @@ list_conversations and filter_conversations accept sort_by (default last_activit
 - The end is reached when a page has fewer items than the fixed page size, or when meta counts say so.
 - limit only cuts the items returned from one page (a truncated page has a "limited" field); meta counts stay full totals. Do NOT use limit when paging through everything.
 - Lists return a compact summary by default; verbose: true returns full objects (MCP_DEFAULT_VERBOSE=true makes verbose the default). Use verbose only when needed.
+- get_conversation_transcript internally pages backward, returns the latest bounded messages (max 1000, time-budgeted) chronologically with delivery status and external_error, approximately masks PII by default and reports truncated/oldest_message_id.
 - list_messages pages backwards: pass before=<message_id> to get older messages (after=<message_id> for newer ones) instead of re-reading the entire thread.
 - Narrow with filters (status, inbox, labels) before paging through everything.`,
 
-  reports: `Two report tools use the Chatwoot v2 reports API.
+  reports: `CSAT: list_csat_responses and get_csat_metrics accept since/until, inbox_id and user_ids. The upstream sent-survey total only honors dates; do not infer an inbox/agent response rate from it.
+Two report tools use the Chatwoot v2 reports API.
 - get_report_summary: aggregated metrics for a period (conversations_count, incoming/outgoing messages, avg first response and resolution time, resolutions_count). Params: since, until, type, id, group_by (day | week | month | year), business_hours.
 - get_account_report: ONE metric time series. Params: metric (conversations_count, incoming_messages_count, outgoing_messages_count, avg_first_response_time, avg_resolution_time, resolutions_count), type, id, since, until.
 - since and until are Unix timestamps in seconds, passed as strings (e.g. "1764547200"). ISO 8601 is also accepted by the schema but Unix is safest.
@@ -38,8 +40,8 @@ list_conversations and filter_conversations accept sort_by (default last_activit
 - Always send both since and until, and keep the range reasonable (e.g. 30 days); use group_by day or week for trends.
 - Times are in seconds.`,
 
-  'safe-mode': `Two env flags guard destructive operations.
-- MCP_SAFE_MODE=true blocks destructive tools: every delete_* tool (contact, message, team, label, webhook, company, automation rule, ...), merge_contacts, remove_* membership tools, and create/update webhook. Blocked calls return a "blocked by safe mode" error; do not retry them.
+  'safe-mode': `MCP_READ_ONLY=true hides and blocks every write tool across buckets. Two additional safe-mode flags guard destructive operations.
+- MCP_SAFE_MODE=true blocks destructive tools: every delete_* tool (contact, message, team, label, webhook, company, automation rule, ...), merge_contacts, remove_* membership tools, create/update webhook, set_inbox_agent_bot, create/update/delete_dashboard_app, and update_agent_bot / enterprise_update_agent_bot when they set a non-empty outgoing_url. Editing a bot's name/description, clearing its outgoing_url and remove_inbox_agent_bot stay available. Blocked calls return a "blocked by safe mode" error; do not retry them.
 - MCP_PLATFORM_SAFE_MODE (default ON, disable with "false") blocks platform write/delete tools (create/update/delete accounts, users, agent bots, account users).
 - Enterprise and Help Center buckets have their own safe-mode checks under MCP_SAFE_MODE.
 - Read-only tools (list_*, get_*, filter_*, count_*) always work.

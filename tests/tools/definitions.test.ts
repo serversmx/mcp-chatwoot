@@ -35,7 +35,7 @@ describe('Tool Definitions', () => {
     const validPrefixes = [
       'chatwoot_', 'list_', 'get_', 'create_', 'update_', 'delete_',
       'search_', 'filter_', 'send_', 'assign_', 'add_', 'set_',
-      'merge_', 'remove_', 'count_',
+      'merge_', 'remove_', 'count_', 'download_',
     ];
     for (const tool of tools) {
       const hasValidPrefix = validPrefixes.some((prefix) => tool.name.startsWith(prefix));

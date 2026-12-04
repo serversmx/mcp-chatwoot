@@ -33,7 +33,7 @@ Parameters for account events: `page`, `since` (Unix timestamp), `until` (Unix t
 
 ### Account Agent Bots
 
-These are account-scoped bots (not global platform bots):
+Historical bucket name: these account bot endpoints are not Enterprise-gated in the verified 4.20.3 routes. New core `list_agent_bots`, `get_agent_bot` and `update_agent_bot` tools expose the same Application API without enabling this legacy bucket. Existing aliases remain compatible. `enterprise_create_agent_bot` and `enterprise_update_agent_bot` apply the same `outgoing_url` guard as `update_agent_bot` (loopback, link-local, private and internal hosts are rejected unless `MCP_ALLOW_PRIVATE_URLS=true`).
 
 | Tool | Method | Description |
 |------|--------|-------------|

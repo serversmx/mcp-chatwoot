@@ -1,3 +1,4 @@
+import { annotateTools } from '../annotations.js';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 const inboxIdentifierProp = {
@@ -7,7 +8,7 @@ const inboxIdentifierProp = {
   },
 };
 
-export const publicTools: Tool[] = [
+export const publicTools: Tool[] = annotateTools([
   // ─── Contacts ────────────────────────────────────────
   {
     name: 'public_create_contact',
@@ -193,4 +194,4 @@ export const publicTools: Tool[] = [
       required: ['inbox_identifier', 'conversation_id', 'message_id'],
     },
   },
-];
+]);

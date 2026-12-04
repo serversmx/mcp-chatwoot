@@ -1,3 +1,4 @@
+import { annotateTools } from '../annotations.js';
 import { Tool } from '@modelcontextprotocol/sdk/types.js';
 
 const accountIdProperty = {
@@ -8,7 +9,7 @@ const accountIdProperty = {
   },
 };
 
-export const enterpriseTools: Tool[] = [
+export const enterpriseTools: Tool[] = annotateTools([
   // ─── Audit Logs ──────────────────────────────────────
   {
     name: 'enterprise_list_audit_logs',
@@ -144,4 +145,4 @@ export const enterpriseTools: Tool[] = [
       required: ['bot_id'],
     },
   },
-];
+]);

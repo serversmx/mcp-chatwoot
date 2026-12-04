@@ -6,7 +6,7 @@
 
 | Bucket | Tools | Enable Flag | Auth | Safe Mode |
 |--------|------:|-------------|------|-----------|
-| **Core** | 100 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (18 blocked) |
+| **Core** | 100 | Always on | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (22 blocked) |
 | **Public** | 12 | `MCP_ENABLE_PUBLIC_API=true` | `inbox_identifier` (no token) | N/A |
 | **Platform** | 17 | `MCP_ENABLE_PLATFORM_API=true` | `CHATWOOT_PLATFORM_API_TOKEN` | `MCP_PLATFORM_SAFE_MODE` (11 blocked) |
 | **Enterprise** | 8 | `MCP_ENABLE_ENTERPRISE=true` | `CHATWOOT_API_TOKEN` | `MCP_SAFE_MODE` (3 blocked) |
@@ -92,12 +92,12 @@ Knowledge base management.
 
 ## Safe Mode — Blocked Tools
 
-### MCP_SAFE_MODE=true (26 tools)
+### MCP_SAFE_MODE=true (30 tools)
 
-**Core (18)**:
-`delete_contact`, `delete_message`, `delete_team`, `delete_label`, `delete_canned_response`, `delete_webhook`, `delete_custom_attribute`, `delete_automation_rule`, `delete_custom_filter`, `remove_inbox_agents`, `remove_team_members`, `merge_contacts`, `create_webhook`, `update_webhook`, `delete_conversation_custom_attributes`, `delete_company`, `delete_company_custom_attributes`, `remove_company_contact`
+**Core (22, plus `update_agent_bot` when it sets a non-empty outgoing_url or avatar/type/config)**:
+`delete_contact`, `delete_message`, `delete_team`, `delete_label`, `delete_canned_response`, `delete_webhook`, `delete_custom_attribute`, `delete_automation_rule`, `delete_custom_filter`, `remove_inbox_agents`, `remove_team_members`, `merge_contacts`, `create_webhook`, `update_webhook`, `delete_conversation_custom_attributes`, `delete_company`, `delete_company_custom_attributes`, `remove_company_contact`, `set_inbox_agent_bot`, `create_dashboard_app`, `update_dashboard_app`, `delete_dashboard_app`
 
-**Enterprise (3)**:
+**Enterprise (3; `enterprise_update_agent_bot` only when it sets a non-empty outgoing_url or avatar/type/config, like `update_agent_bot`)**:
 `enterprise_create_agent_bot`, `enterprise_update_agent_bot`, `enterprise_delete_agent_bot`
 
 **Help Center (5)**:
@@ -152,3 +152,7 @@ Knowledge base management.
 - All API errors return `isError: true` with status code and message
 - Unknown tools return `isError: true` with `Unknown tool: {name}`
 - Safe mode blocked tools return `isError: true` with tool name, flag, and how to unblock
+
+## Unreleased support-bot additions
+
+15 new core tools bring the core to 115 and all buckets to 171. See [contracts and version evidence](BOT_DIAGNOSTICS.md). `MCP_READ_ONLY=true` hides/blocks every write across buckets; safe mode blocks the destructive and customer-redirecting operations. `update_agent_bot` and `enterprise_update_agent_bot` share one policy: name/description edits and clearing `outgoing_url` (empty string) stay allowed, while setting a non-empty `outgoing_url` (or avatar/type/config) is blocked, because that URL redirects every message of the bot's inboxes. Removing a bot from an inbox (`remove_inbox_agent_bot`) stays allowed (it stops a bot that answers twice); assigning one (`set_inbox_agent_bot`), creating a bot and `create_dashboard_app`/`update_dashboard_app`/`delete_dashboard_app` (their URL receives conversation context) are blocked. All tools declare MCP read/write annotations; `destructiveHint` is set only for deletes, sends to a customer and customer-facing configuration (bots, webhooks, automations, dashboard apps, canned responses). Use read-only mode to prohibit every write.

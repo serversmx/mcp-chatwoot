@@ -2,6 +2,8 @@ import axios, { AxiosInstance, AxiosError } from 'axios';
 import { ChatwootConfig } from '../utils/config.js';
 import { logger } from '../utils/logger.js';
 import { assertPathId, attachPathGuard, pathSegment } from './path-guard.js';
+import { attachmentOrigins, downloadAttachmentBytes } from '../utils/attachment-download.js';
+import { assertOutgoingUrl } from '../utils/url-guard.js';
 
 function attachErrorInterceptor(instance: AxiosInstance): void {
   instance.interceptors.response.use(
@@ -21,6 +23,14 @@ function attachErrorInterceptor(instance: AxiosInstance): void {
   );
 }
 
+async function assertDashboardUrls(data: Record<string, unknown>): Promise<void> {
+  if (!Array.isArray(data.content)) return;
+  for (const item of data.content) {
+    const url = (item as { url?: unknown } | null)?.url;
+    if (url !== undefined) await assertOutgoingUrl(url, 'url');
+  }
+}
+
 export class ChatwootClient {
   private http: AxiosInstance | null;
   private baseUrl: string;
@@ -28,6 +38,7 @@ export class ChatwootClient {
   private apiToken: string;
 
   constructor(config: ChatwootConfig) {
+    attachmentOrigins(config.baseUrl); // fail at startup, with a clear message, on an invalid attachment origin/host setting
     this.baseUrl = config.baseUrl;
     this.defaultAccountId = config.accountId;
     this.apiToken = config.apiToken;
@@ -101,6 +112,51 @@ export class ChatwootClient {
 
   get currentAccountId(): number | undefined {
     return this.defaultAccountId;
+  }
+
+  async searchMessages(query: string, page = 1, accountId?: number, filters: Record<string, unknown> = {}): Promise<unknown> {
+    return (await this.forAccount(accountId).get('/search/messages', { params: { q: query, page, ...filters } })).data;
+  }
+
+  async listDashboardApps(accountId?: number): Promise<unknown> {
+    return (await this.forAccount(accountId).get('/dashboard_apps')).data;
+  }
+
+  async createDashboardApp(data: Record<string, unknown>, accountId?: number): Promise<unknown> {
+    await assertDashboardUrls(data);
+    return (await this.forAccount(accountId).post('/dashboard_apps', { dashboard_app: data })).data;
+  }
+
+  async updateDashboardApp(id: number, data: Record<string, unknown>, accountId?: number): Promise<unknown> {
+    await assertDashboardUrls(data);
+    return (await this.forAccount(accountId).patch(`/dashboard_apps/${id}`, { dashboard_app: data })).data;
+  }
+
+  async deleteDashboardApp(id: number, accountId?: number): Promise<unknown> {
+    await this.forAccount(accountId).delete(`/dashboard_apps/${id}`);
+    return { success: true };
+  }
+
+  async getCsatResponses(params: Record<string, unknown>, metrics: boolean, accountId?: number): Promise<unknown> {
+    return (await this.forAccount(accountId).get(`/csat_survey_responses${metrics ? '/metrics' : ''}`, { params })).data;
+  }
+
+  /**
+   * Downloads an attachment link (data_url). Redirects are followed by hand (max 3 hops) and every
+   * hop must be http(s) to the Chatwoot base origin, the optional MCP_ATTACHMENT_PUBLIC_ORIGIN or an
+   * entry of MCP_ATTACHMENT_STORAGE_HOSTS. No API token or auth header is ever sent.
+   */
+  async downloadAttachment(url: string, maxBytes: number): Promise<Buffer> {
+    return downloadAttachmentBytes(url, maxBytes, attachmentOrigins(this.baseUrl));
+  }
+
+  async sendAttachment(conversationId: number, bytes: Buffer, filename: string, content: string, privateNote: boolean, accountId?: number): Promise<unknown> {
+    const form = new FormData();
+    form.append('content', content);
+    form.append('message_type', 'outgoing');
+    form.append('private', String(privateNote));
+    form.append('attachments[]', new Blob([new Uint8Array(bytes)]), filename);
+    return (await this.forAccount(accountId).post(`/conversations/${conversationId}/messages`, form, { headers: { 'Content-Type': undefined }, maxBodyLength: bytes.length + 65536, maxRedirects: 0 })).data;
   }
 
   // ─── Health ──────────────────────────────────────────────
@@ -265,9 +321,10 @@ export class ChatwootClient {
     conversationId: number,
     accountId?: number,
     options: { before?: number; after?: number } = {},
+    request: { signal?: AbortSignal; timeout?: number } = {},
   ): Promise<unknown> {
     const http = this.forAccount(accountId);
-    const res = await http.get(`/conversations/${conversationId}/messages`, { params: options });
+    const res = await http.get(`/conversations/${conversationId}/messages`, { params: options, ...request });
     return res.data;
   }
 
@@ -732,14 +789,36 @@ export class ChatwootClient {
 
   // ─── Conversation Custom Attributes ─────────────────────
 
+  /**
+   * merge=true (default): client-side read-modify-write. Chatwoot replaces the whole hash on
+   * POST custom_attributes, so the current attributes are read first and the received keys are
+   * merged on top. NOT atomic: a write made between the read and the write can be lost.
+   * merge=false: replace the whole hash (the server behaviour).
+   */
   async setConversationCustomAttributes(
     conversationId: number,
     customAttributes: Record<string, unknown>,
     accountId?: number,
+    merge = true,
   ): Promise<unknown> {
     const http = this.forAccount(accountId);
+    let payload = customAttributes;
+    if (merge) {
+      if (Object.keys(customAttributes).length === 0) {
+        throw new Error('custom_attributes is empty: with merge:true there is nothing to merge. To clear all attributes pass merge:false.');
+      }
+      const current = (await http.get(`/conversations/${conversationId}`)).data as { custom_attributes?: unknown } | undefined;
+      // A present-but-null field means "no attributes yet" and is safe to treat as empty. A missing
+      // field means the response has an unexpected shape, so merging would silently drop data.
+      const hasField = !!current && typeof current === 'object' && 'custom_attributes' in current;
+      const existing = hasField && current.custom_attributes === null ? {} : current?.custom_attributes;
+      if (!hasField || !existing || typeof existing !== 'object' || Array.isArray(existing)) {
+        throw new Error('Unexpected conversation response: no custom_attributes object found, so the current attributes cannot be merged and nothing was written. Pass merge:false to replace them.');
+      }
+      payload = { ...(existing as Record<string, unknown>), ...customAttributes };
+    }
     const res = await http.post(`/conversations/${conversationId}/custom_attributes`, {
-      custom_attributes: customAttributes,
+      custom_attributes: payload,
     });
     return res.data;
   }
@@ -761,6 +840,11 @@ export class ChatwootClient {
   }
 
   // ─── Inbox Agent Bot ──────────────────────────────────
+
+  async setInboxAgentBot(inboxId: number, botId: number | null, accountId?: number): Promise<unknown> {
+    const res = await this.forAccount(accountId).post(`/inboxes/${inboxId}/set_agent_bot`, { agent_bot: botId });
+    return res.data || { success: true };
+  }
 
   async getInboxAgentBot(inboxId: number, accountId?: number): Promise<unknown> {
     const http = this.forAccount(accountId);
@@ -911,6 +995,7 @@ export class ChatwootClient {
     bot_type?: number;
     bot_config?: Record<string, unknown>;
   }, accountId?: number): Promise<unknown> {
+    if (data.outgoing_url) await assertOutgoingUrl(data.outgoing_url, 'outgoing_url');
     const http = this.forAccount(accountId);
     const res = await http.post('/agent_bots', data);
     return res.data;
@@ -924,6 +1009,8 @@ export class ChatwootClient {
     bot_type?: number;
     bot_config?: Record<string, unknown>;
   }, accountId?: number): Promise<unknown> {
+    // Shared by update_agent_bot and enterprise_update_agent_bot. An empty URL clears it.
+    if (data.outgoing_url) await assertOutgoingUrl(data.outgoing_url, 'outgoing_url');
     const http = this.forAccount(accountId);
     const res = await http.patch(`/agent_bots/${botId}`, data);
     return res.data;

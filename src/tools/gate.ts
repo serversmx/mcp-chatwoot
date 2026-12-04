@@ -7,7 +7,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { logger } from '../utils/logger.js';
 import { SERVER_VERSION } from '../utils/version.js';
-import { safeToolName } from '../oauth/audit.js';
+import { isWriteTool, safeToolName } from '../oauth/audit.js';
 import { validateToolArgs } from './input-guard.js';
 import type { ToolRegistry } from './registry.js';
 
@@ -57,7 +57,7 @@ export function createToolGate(registry: ToolRegistry, options: GateOptions = {}
   const { allowedTools, hooks } = options;
   const effective = new Map<string, Tool>();
   for (const tool of registry.tools) {
-    if (!allowedTools || allowedTools.has(tool.name)) effective.set(tool.name, tool);
+    if (!(process.env.MCP_READ_ONLY === 'true' && isWriteTool(tool.name)) && (!allowedTools || allowedTools.has(tool.name))) effective.set(tool.name, tool);
   }
   const listed = [...effective.values()];
 
@@ -65,6 +65,9 @@ export function createToolGate(registry: ToolRegistry, options: GateOptions = {}
     listTools: () => listed,
 
     async callTool(name, rawArgs) {
+      if (process.env.MCP_READ_ONLY === 'true' && isWriteTool(name)) {
+        return errorResult('Blocked by MCP_READ_ONLY: write tools are disabled.');
+      }
       const tool = effective.get(name);
       if (!tool) {
         hooks?.onBlocked?.(name, 'not_allowed');
