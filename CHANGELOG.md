@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.10.0] — 2026-12-03
 
 ### Added
 - 15 core support-bot tools: account agent bot list/get/update and inbox assign/remove; internally paginated chronological transcript (latest 1-1000 messages, 20 s total time budget, default approximate PII masking, delivery `status` and `content_attributes.external_error` per message); account message search; dashboard app list/create/update/delete; confined attachment download/upload (private note by default); CSAT responses and metrics. [Contracts and version evidence](docs/BOT_DIAGNOSTICS.md). 115 core / 171 total tools.
